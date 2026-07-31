@@ -49,19 +49,19 @@ class MMKVImplTest {
         val value = "Hello MMKV"
 
         assertTrue(mmkv.set(key, value))
-        assertEquals(value, mmkv.takeString(key, ""))
+        assertEquals(value, mmkv.getString(key, ""))
 
         // 默认值测试
-        assertEquals("default", mmkv.takeString("nonExistentKey", "default"))
+        assertEquals("default", mmkv.getString("nonExistentKey", "default"))
 
         // 更新值
         val newValue = "Updated MMKV String"
         assertTrue(mmkv.set(key, newValue))
-        assertEquals(newValue, mmkv.takeString(key, ""))
+        assertEquals(newValue, mmkv.getString(key, ""))
 
         // 移除值
         mmkv.removeValueForKey(key)
-        assertEquals("", mmkv.takeString(key, ""))
+        assertEquals("", mmkv.getString(key, ""))
     }
 
     // 布尔值测试
@@ -70,13 +70,13 @@ class MMKVImplTest {
         val key = "boolKey"
 
         assertTrue(mmkv.set(key, true))
-        assertTrue(mmkv.takeBoolean(key, false))
+        assertTrue(mmkv.getBoolean(key, false))
 
         assertTrue(mmkv.set(key, false))
-        assertFalse(mmkv.takeBoolean(key, true))
+        assertFalse(mmkv.getBoolean(key, true))
 
         // 默认值测试
-        assertTrue(mmkv.takeBoolean("nonExistentKey", true))
+        assertTrue(mmkv.getBoolean("nonExistentKey", true))
     }
 
     // 整数值测试
@@ -86,14 +86,14 @@ class MMKVImplTest {
         val value = 42
 
         assertTrue(mmkv.set(key, value))
-        assertEquals(value, mmkv.takeInt(key, 0))
+        assertEquals(value, mmkv.getInt(key, 0))
 
         // 边界值测试
         assertTrue(mmkv.set(key, Int.MAX_VALUE))
-        assertEquals(Int.MAX_VALUE, mmkv.takeInt(key, 0))
+        assertEquals(Int.MAX_VALUE, mmkv.getInt(key, 0))
 
         assertTrue(mmkv.set(key, Int.MIN_VALUE))
-        assertEquals(Int.MIN_VALUE, mmkv.takeInt(key, 0))
+        assertEquals(Int.MIN_VALUE, mmkv.getInt(key, 0))
     }
 
     // 长整型测试
@@ -103,14 +103,14 @@ class MMKVImplTest {
         val value = 1234567890L
 
         assertTrue(mmkv.set(key, value))
-        assertEquals(value, mmkv.takeLong(key, 0))
+        assertEquals(value, mmkv.getLong(key, 0))
 
         // 边界值测试
         assertTrue(mmkv.set(key, Long.MAX_VALUE))
-        assertEquals(Long.MAX_VALUE, mmkv.takeLong(key, 0))
+        assertEquals(Long.MAX_VALUE, mmkv.getLong(key, 0))
 
         assertTrue(mmkv.set(key, Long.MIN_VALUE))
-        assertEquals(Long.MIN_VALUE, mmkv.takeLong(key, 0))
+        assertEquals(Long.MIN_VALUE, mmkv.getLong(key, 0))
     }
 
     // 浮点数测试
@@ -120,14 +120,14 @@ class MMKVImplTest {
         val value = 3.14159f
 
         assertTrue(mmkv.set(key, value))
-        assertEquals(value, mmkv.takeFloat(key, 0f))
+        assertEquals(value, mmkv.getFloat(key, 0f))
 
         // 特殊值测试
         assertTrue(mmkv.set(key, Float.MAX_VALUE))
-        assertEquals(Float.MAX_VALUE, mmkv.takeFloat(key, 0f))
+        assertEquals(Float.MAX_VALUE, mmkv.getFloat(key, 0f))
 
         assertTrue(mmkv.set(key, Float.MIN_VALUE))
-        assertEquals(Float.MIN_VALUE, mmkv.takeFloat(key, 0f))
+        assertEquals(Float.MIN_VALUE, mmkv.getFloat(key, 0f))
     }
 
     // 双精度浮点数测试
@@ -137,14 +137,14 @@ class MMKVImplTest {
         val value = 2.718281828459045
 
         assertTrue(mmkv.set(key, value))
-        assertEquals(value, mmkv.takeDouble(key, 0.0))
+        assertEquals(value, mmkv.getDouble(key, 0.0))
 
         // 特殊值测试
         assertTrue(mmkv.set(key, Double.MAX_VALUE))
-        assertEquals(Double.MAX_VALUE, mmkv.takeDouble(key, 0.0))
+        assertEquals(Double.MAX_VALUE, mmkv.getDouble(key, 0.0))
 
         assertTrue(mmkv.set(key, Double.MIN_VALUE))
-        assertEquals(Double.MIN_VALUE, mmkv.takeDouble(key, 0.0))
+        assertEquals(Double.MIN_VALUE, mmkv.getDouble(key, 0.0))
     }
 
     // 字节数组测试
@@ -154,16 +154,16 @@ class MMKVImplTest {
         val value = byteArrayOf(-1, 2, -3, 4, -5)
 
         assertTrue(mmkv.set(key, value))
-        assertContentEquals(value, mmkv.takeByteArray(key, null))
+        assertContentEquals(value, mmkv.getByteArray(key, null))
 
         // 空数组测试
         val emptyArray = byteArrayOf()
         assertTrue(mmkv.set(key, emptyArray))
-        assertContentEquals(emptyArray, mmkv.takeByteArray(key, null))
+        assertContentEquals(emptyArray, mmkv.getByteArray(key, null))
 
         // 默认值测试
         val defaultArray = byteArrayOf(9, 8, 7)
-        assertContentEquals(defaultArray, mmkv.takeByteArray("nonExistentKey", defaultArray))
+        assertContentEquals(defaultArray, mmkv.getByteArray("nonExistentKey", defaultArray))
     }
 
     // 无符号整型测试
@@ -173,14 +173,14 @@ class MMKVImplTest {
         val value = 42u
 
         assertTrue(mmkv.set(key, value))
-        assertEquals(value, mmkv.takeUInt(key, 0u))
+        assertEquals(value, mmkv.getUInt(key, 0u))
 
         // 边界值测试
         assertTrue(mmkv.set(key, UInt.MAX_VALUE))
-        assertEquals(UInt.MAX_VALUE, mmkv.takeUInt(key, 0u))
+        assertEquals(UInt.MAX_VALUE, mmkv.getUInt(key, 0u))
 
         assertTrue(mmkv.set(key, UInt.MIN_VALUE))
-        assertEquals(UInt.MIN_VALUE, mmkv.takeUInt(key, 0u))
+        assertEquals(UInt.MIN_VALUE, mmkv.getUInt(key, 0u))
     }
 
     // 无符号长整型测试
@@ -190,14 +190,14 @@ class MMKVImplTest {
         val value = 1234567890uL
 
         assertTrue(mmkv.set(key, value))
-        assertEquals(value, mmkv.takeULong(key, 0uL))
+        assertEquals(value, mmkv.getULong(key, 0uL))
 
         // 边界值测试
         assertTrue(mmkv.set(key, ULong.MAX_VALUE))
-        assertEquals(ULong.MAX_VALUE, mmkv.takeULong(key, 0uL))
+        assertEquals(ULong.MAX_VALUE, mmkv.getULong(key, 0uL))
 
         assertTrue(mmkv.set(key, ULong.MIN_VALUE))
-        assertEquals(ULong.MIN_VALUE, mmkv.takeULong(key, 0uL))
+        assertEquals(ULong.MIN_VALUE, mmkv.getULong(key, 0uL))
     }
 
     // 字符串集合测试
@@ -207,20 +207,20 @@ class MMKVImplTest {
         val value = setOf("one", "two", "three", "one")
 
         assertTrue(mmkv.set(key, value))
-        assertEquals(value, mmkv.takeStringSet(key, null))
+        assertEquals(value, mmkv.getStringSet(key, null))
 
         // 空集合测试
         val emptySet = emptySet<String>()
         assertTrue(mmkv.set(key, emptySet))
-        assertEquals(emptySet, mmkv.takeStringSet(key, null))
+        assertEquals(emptySet, mmkv.getStringSet(key, null))
 
         // 默认值测试
         val defaultSet = setOf("default")
-        assertEquals(defaultSet, mmkv.takeStringSet("nonExistentKey", defaultSet))
+        assertEquals(defaultSet, mmkv.getStringSet("nonExistentKey", defaultSet))
 
         // null值测试
         assertTrue(mmkv.set(key, null as Set<String>?))
-        assertNull(mmkv.takeStringSet(key, null))
+        assertNull(mmkv.getStringSet(key, null))
     }
 
     // 移除多个键测试
@@ -232,18 +232,18 @@ class MMKVImplTest {
         mmkv["key3"] = true
 
         // 验证设置成功
-        assertEquals("value1", mmkv.takeString("key1", ""))
-        assertEquals(2, mmkv.takeInt("key2", 0))
-        assertTrue(mmkv.takeBoolean("key3", false))
+        assertEquals("value1", mmkv.getString("key1", ""))
+        assertEquals(2, mmkv.getInt("key2", 0))
+        assertTrue(mmkv.getBoolean("key3", false))
 
         // 批量移除
         mmkv.removeValuesForKeys(listOf("key1", "key3"))
 
         // 验证被移除的键
-        assertEquals("", mmkv.takeString("key1", ""))
+        assertEquals("", mmkv.getString("key1", ""))
         assertTrue(!mmkv.containsKey("key1"))
-        assertEquals(2, mmkv.takeInt("key2", 0)) // 未移除
-        assertFalse(mmkv.takeBoolean("key3", false))
+        assertEquals(2, mmkv.getInt("key2", 0)) // 未移除
+        assertFalse(mmkv.getBoolean("key3", false))
         assertTrue(!mmkv.containsKey("key3"))
     }
 
@@ -328,8 +328,8 @@ class MMKVImplTest {
         mmkv.clearMemoryCache()
 
         // 验证值仍然可以读取（从磁盘读取）
-        assertEquals("value1", mmkv.takeString("cacheKey1", ""))
-        assertEquals(42, mmkv.takeInt("cacheKey2", 0))
+        assertEquals("value1", mmkv.getString("cacheKey1", ""))
+        assertEquals(42, mmkv.getInt("cacheKey2", 0))
     }
 
     // 加密测试
@@ -345,13 +345,13 @@ class MMKVImplTest {
             encryptedMMKV["secretKey"] = "secretValue"
 
             // 读取加密数据
-            assertEquals("secretValue", encryptedMMKV.takeString("secretKey", ""))
+            assertEquals("secretValue", encryptedMMKV.getString("secretKey", ""))
 
             // 重设加密密钥
             encryptedMMKV.checkReSetCryptKey("new-secret-key")
 
             // 验证仍然可以访问之前的数据
-            assertEquals("secretValue", encryptedMMKV.takeString("secretKey", ""))
+            assertEquals("secretValue", encryptedMMKV.getString("secretKey", ""))
 
             // null is the supported way to reset the in-memory crypt key.
             encryptedMMKV.checkReSetCryptKey(null)
@@ -476,7 +476,7 @@ class MMKVImplTest {
         mmkv.sync()
 
         // 验证数据仍然可用
-        assertEquals("syncValue", mmkv.takeString("syncKey", ""))
+        assertEquals("syncValue", mmkv.getString("syncKey", ""))
     }
 
     // 异步操作测试
@@ -492,7 +492,7 @@ class MMKVImplTest {
         Thread.sleep(100)
 
         // 验证数据仍然可用
-        assertEquals("asyncValue", mmkv.takeString("asyncKey", ""))
+        assertEquals("asyncValue", mmkv.getString("asyncKey", ""))
     }
 
     // 整理空间测试
@@ -515,7 +515,7 @@ class MMKVImplTest {
 
         // 验证整理后的大小可能有所变化
         // 注意：实际大小可能不会立即变化，因为整理是对内部碎片的处理
-        assertTrue(mmkv.actualSize == sizeBefore)
+        assertEquals(mmkv.actualSize, sizeBefore)
     }
 
     // 并发访问测试
@@ -547,7 +547,7 @@ class MMKVImplTest {
         for (t in 0 until threadCount) {
             for (i in 0 until operationsPerThread) {
                 val key = "concurrent_thread_${t}_$i"
-                assertEquals("value_${t}_$i", mmkv.takeString(key, ""))
+                assertEquals("value_${t}_$i", mmkv.getString(key, ""))
             }
         }
 
@@ -576,7 +576,7 @@ class MMKVImplTest {
         for (t in 0 until coroutineCount) {
             for (i in 0 until operationsPerCoroutine) {
                 val key = "concurrent_coroutine_${t}_$i"
-                assertEquals("value_${t}_$i", mmkv.takeString(key, ""))
+                assertEquals("value_${t}_$i", mmkv.getString(key, ""))
             }
         }
     }
@@ -595,7 +595,7 @@ class MMKVImplTest {
             customMMKV["pathKey"] = "pathValue"
 
             // 读取并验证
-            assertEquals("pathValue", customMMKV.takeString("pathKey", ""))
+            assertEquals("pathValue", customMMKV.getString("pathKey", ""))
 
             // 验证文件确实在自定义路径创建
             val mmkvFiles = customDir.listFiles { _, name -> name.startsWith(customId) }
@@ -615,7 +615,7 @@ class MMKVImplTest {
         assertFalse(mmkv.set(emptyKey, "emptyKeyValue"))
 
         // 验证不可以取回
-        assertNotEquals("emptyKeyValue", mmkv.takeString(emptyKey, ""))
+        assertNotEquals("emptyKeyValue", mmkv.getString(emptyKey, ""))
 
         // 验证存在性
         assertFalse(mmkv.containsKey(emptyKey))
@@ -637,7 +637,7 @@ class MMKVImplTest {
         assertTrue(mmkv.set(longKey, longValue))
 
         // 验证
-        assertEquals(longValue, mmkv.takeString(longKey, ""))
+        assertEquals(longValue, mmkv.getString(longKey, ""))
     }
 
     // 边缘情况测试 - 特殊字符
@@ -650,6 +650,6 @@ class MMKVImplTest {
         assertTrue(mmkv.set(specialKey, specialValue))
 
         // 验证
-        assertEquals(specialValue, mmkv.takeString(specialKey, ""))
+        assertEquals(specialValue, mmkv.getString(specialKey, ""))
     }
 }

@@ -2,6 +2,21 @@
 
 - Date format: YYYY-MM-dd
 
+## v1.5.1 / 2026-07-31
+
+* Based on `Kotlin 2.4.10` and `MMKV 2.4.1`
+* Migrated the Kotlin Multiplatform Android target to AGP 9.1 and the
+  `com.android.kotlin.multiplatform.library` plugin
+* Added Xcode 27 build compatibility; the minimum deployment targets are now
+  iOS 15 and macOS 12
+* Fixed concurrent JVM native-library extraction and made the cache
+  content-addressed and integrity-checked
+* Reworked the JVM FFM/native binding ABI, memory ownership, error propagation,
+  and shared MMKV handle lifecycle
+* Built the macOS JVM native library as a self-contained Universal 2 artifact
+* The private Android `com.tencent:mmkv:2.4.1` artifact can be built with
+  `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`
+
 ## v1.3.1 / 2025-10-25
 
 * Based on `Kotlin 2.2.21`, `MMKV 2.2.4`

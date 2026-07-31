@@ -2,7 +2,7 @@
 
 中文版本请参看[这里](README_CN.md)
 
-MMKV-Kotlin is a porting of [MMKV](https://github.com/Tencent/MMKV) to Kotlin Multiplatform. Currently, Android/iOS/macOS are supported.
+MMKV-Kotlin is a porting of [MMKV](https://github.com/Tencent/MMKV) to Kotlin Multiplatform. Android, iOS, macOS, and JVM Desktop are supported.
 
 ## Tutorial
 
@@ -12,11 +12,16 @@ MMKV-Kotlin is a porting of [MMKV](https://github.com/Tencent/MMKV) to Kotlin Mu
 
 ```kotlin
 dependencies {     
-    implementation("com.ctrip.flight.mmkv:mmkv-kotlin:1.3.0")
+    implementation("io.github.darriousliu:mmkv-kotlin:1.5.1")
 }
 ```
 
-Current version is based on `Kotlin 2.2.21` and `MMKV 2.2.4`.
+Version 1.5.1 is based on `Kotlin 2.4.10` and `MMKV 2.4.1`. Its Apple deployment
+targets are iOS 15 and macOS 12.
+
+For a local build of 1.5.1, put `mavenLocal()` before remote repositories. This
+also makes Android resolve the locally built `com.tencent:mmkv:2.4.1` artifact
+that contains the 32-bit ABIs.
 
 **Kotlin Multiplatform for iOS/macOS applications:**
 
@@ -27,7 +32,7 @@ consumed by an Xcode project. You need to install [MMKV](https://github.com/Tenc
 
 ```kotlin
 dependencies {     
-    implementation("com.ctrip.flight.mmkv:mmkv-kotlin-android:1.3.0")
+    implementation("io.github.darriousliu:mmkv-kotlin-android:1.5.1")
 }
 ```
 
@@ -36,10 +41,10 @@ dependencies {
 ```kotlin
 dependencies { 
     // Intel Chip
-    implementation("com.ctrip.flight.mmkv:mmkv-kotlin-macosx64:1.3.0")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.5.1")
     
     // Apple Silicon
-    implementation("com.ctrip.flight.mmkv:mmkv-kotlin-macosarm64:1.3.0")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.5.1")
 }
 ```
 Note, if your project is a Kotlin/Native executable program project of macOS, or it supplies a framework to an iOS application project directly, then you need to manually add the dependency of MMKV, and may need to add `linkerOpts` for MMKV and MMKVCore：
@@ -67,13 +72,46 @@ kotlin {
     cocoapods {
         // ......
         pod(name = "MMKV") {
-            version = "2.2.4"
+            version = "2.4.1"
             moduleName = "MMKV"
         }
     }
     // ......
 }
 ```
+
+**JVM Desktop:**
+
+The JVM binding uses the Java 22 Foreign Function & Memory API. Add the
+platform native resource artifact alongside the root KMP dependency:
+
+```kotlin
+kotlin {
+    jvm()
+    sourceSets {
+        commonMain.dependencies {
+            implementation("io.github.darriousliu:mmkv-kotlin:1.5.1")
+        }
+        jvmMain.dependencies {
+            // Select exactly one for the host that will run the application.
+            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.5.1")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.5.1")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.5.1")
+        }
+    }
+}
+```
+
+Launch the JVM with `--enable-native-access=ALL-UNNAMED`. Initialize the
+process-wide runtime once (repeating the same configuration is safe):
+
+```kotlin
+initialize(rootDir = "/absolute/path/to/mmkv")
+val kv = defaultMMKV()
+```
+
+The default loader verifies the bundled library SHA-256 and extracts it under a
+cross-process lock to a content-addressed path in `~/.cache/mmkv-kotlin`.
 
 ### Initialization and Configure Root Path
 
@@ -169,10 +207,10 @@ kvWithMyId.set("Boolean", true)
 
 ```kotlin
 import com.ctrip.flight.mmkv.mmkvWithID
-import com.ctrip.flight.mmkv.MMKVModel
+import com.ctrip.flight.mmkv.MMKVMode
 
 ...
-val kvMultiProcess = mmkvWithID("InterProcessKV", MMKVModel.MULTI_PROCESS)
+val kvMultiProcess = mmkvWithID("InterProcessKV", MMKVMode.MULTI_PROCESS)
 kvMultiProcess.set("Boolean", true)
 ```
 

@@ -5,8 +5,8 @@ plugins {
     alias(libs.plugins.vanniktech.maven.publish)
 }
 
-version = properties["version"].toString()
-group = properties["group"].toString()
+version = findProperty("version").toString()
+group = findProperty("group").toString()
 
 kotlin {
     jvmToolchain(22)
@@ -15,22 +15,58 @@ kotlin {
     }
 }
 
+val isWindows = System.getProperty("os.name").startsWith("Win")
+val nativeBuildDirectory = layout.buildDirectory.dir("native")
+val nativeLibrary = nativeBuildDirectory.map { it.file("mmkvc.dll") }
+val nativeHash = nativeBuildDirectory.map { it.file("build-windows.hash") }
+
 val processBuild = tasks.register<Exec>("processBuild") {
     onlyIf {
-        System.getProperty("os.name").startsWith("Win")
+        isWindows
     }
     workingDir = project.file("src")
-    commandLine("pwsh","-c","""
-        msbuild native-binding-windows.sln /p:Configuration=Release
-        (Get-FileHash -Algorithm SHA256 -Path "x64/Release/mmkvc.dll").Hash | Out-File -FilePath "x64/Release/build-windows.hash"
+    environment("MMKVC_RESOURCE_DIR", nativeBuildDirectory.get().asFile.absolutePath)
+    commandLine("pwsh", "-NoProfile", "-NonInteractive", "-Command", """
+        ${'$'}ErrorActionPreference = 'Stop'
+        ${'$'}library = Join-Path ${'$'}PWD 'x64/Release/mmkvc.dll'
+        ${'$'}resourceDir = ${'$'}env:MMKVC_RESOURCE_DIR
+        if (Test-Path ${'$'}library) {
+            Remove-Item -Force ${'$'}library
+        }
+        & msbuild native-binding-windows.sln /m /p:Configuration=Release /p:Platform=x64
+        if (${'$'}LASTEXITCODE -ne 0) {
+            throw "msbuild failed with exit code ${'$'}LASTEXITCODE"
+        }
+        if (-not (Test-Path ${'$'}library)) {
+            throw "msbuild succeeded without producing ${'$'}library"
+        }
+        New-Item -ItemType Directory -Force -Path ${'$'}resourceDir | Out-Null
+        ${'$'}resourceLibrary = Join-Path ${'$'}resourceDir 'mmkvc.dll'
+        ${'$'}hashFile = Join-Path ${'$'}resourceDir 'build-windows.hash'
+        Copy-Item -Force ${'$'}library ${'$'}resourceLibrary
+        ${'$'}hash = (Get-FileHash -Algorithm SHA256 -Path ${'$'}resourceLibrary).Hash.ToLowerInvariant()
+        [System.IO.File]::WriteAllText(
+            ${'$'}hashFile,
+            ${'$'}hash + [Environment]::NewLine,
+            [System.Text.UTF8Encoding]::new(${'$'}false)
+        )
     """.trimIndent())
 }
 
-// 配置JVM的processResources任务
 tasks.named<ProcessResources>("processResources") {
-    dependsOn(processBuild)
-    from(project.file("src/x64/Release/mmkvc.dll"))
-    from(project.file("src/x64/Release/build-windows.hash"))
+    if (isWindows) {
+        dependsOn(processBuild)
+        from(nativeLibrary)
+        from(nativeHash)
+    }
+}
+
+tasks.named<Jar>("jar") {
+    doFirst {
+        check(isWindows) {
+            "The Windows native artifact must be built and published on Windows."
+        }
+    }
 }
 
 mavenPublishing {

@@ -1,28 +1,35 @@
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSetTree
 import org.gradle.internal.os.OperatingSystem
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.targets.native.tasks.PodBuildTask
 
 plugins {
     alias(libs.plugins.multiplatform)
     alias(libs.plugins.cocoapods)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.vanniktech.maven.publish)
 }
 
-version = properties["version"].toString()
-group = properties["group"].toString()
+version = findProperty("version").toString()
+group = findProperty("group").toString()
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 kotlin {
     jvmToolchain(22)
-    androidTarget {
-        publishLibraryVariants("release")
-        instrumentedTestVariant.sourceSetTree.set(KotlinSourceSetTree.test)
+    android {
+        namespace = "com.ctrip.flight.mmkv"
+        compileSdk = 36
+        minSdk = 23
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
     }
     iosX64()
     iosArm64()
     iosSimulatorArm64()
+    @Suppress("DEPRECATION")
     macosX64()
     macosArm64()
     jvm()
@@ -34,8 +41,8 @@ kotlin {
     cocoapods {
         summary = "Some description for the Shared Module"
         homepage = "Link to the Shared Module homepage"
-        ios.deploymentTarget = "13.0"
-        osx.deploymentTarget = "10.15"
+        ios.deploymentTarget = "15.0"
+        osx.deploymentTarget = "12.0"
         framework {
             baseName = "MMKV-Kotlin"
             isStatic = true
@@ -56,12 +63,14 @@ kotlin {
         androidMain.dependencies {
             api(libs.mmkv)
         }
-        androidInstrumentedTest.dependencies {
-            implementation(kotlin("test-junit"))
-            implementation(libs.junit)
-            implementation(libs.androidx.test.core)
-            implementation(libs.androidx.test.runner)
-            implementation(libs.androidx.test.rules)
+        getByName("androidDeviceTest") {
+            dependencies {
+                implementation(kotlin("test-junit"))
+                implementation(libs.junit)
+                implementation(libs.androidx.test.core)
+                implementation(libs.androidx.test.runner)
+                implementation(libs.androidx.test.rules)
+            }
         }
         jvmMain.dependencies {
             implementation(libs.kotlinx.atomicfu)
@@ -82,12 +91,12 @@ kotlin {
     }
 }
 
-android {
-    namespace = "com.ctrip.flight.mmkv"
-    compileSdk = 36
-    defaultConfig {
-        minSdk = 23
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+tasks.withType<PodBuildTask>().configureEach {
+    when {
+        name.endsWith("Macos") ->
+            xcodeBuildSettings.put("MACOSX_DEPLOYMENT_TARGET", "12.0")
+        name.endsWith("Ios") || name.endsWith("IosSimulator") ->
+            xcodeBuildSettings.put("IPHONEOS_DEPLOYMENT_TARGET", "15.0")
     }
 }
 

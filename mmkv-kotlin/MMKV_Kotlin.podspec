@@ -1,6 +1,6 @@
 Pod::Spec.new do |spec|
     spec.name                     = 'mmkv_kotlin'
-    spec.version                  = '1.5.0'
+    spec.version                  = '1.5.1'
     spec.homepage                 = 'Link to the Shared Module homepage'
     spec.source                   = { :http=> ''}
     spec.authors                  = ''
@@ -8,9 +8,9 @@ Pod::Spec.new do |spec|
     spec.summary                  = 'Some description for the Shared Module'
     spec.vendored_frameworks      = 'build/cocoapods/framework/MMKV_Kotlin.framework'
     spec.libraries                = 'c++'
-    spec.ios.deployment_target    = '13.0'
-    spec.osx.deployment_target    = '10.15'
-    spec.dependency 'MMKV', '2.4.0'
+    spec.ios.deployment_target    = '15.0'
+    spec.osx.deployment_target    = '12.0'
+    spec.dependency 'MMKV', '2.4.1'
     if !Dir.exist?('build/cocoapods/framework/MMKV_Kotlin.framework') || Dir.empty?('build/cocoapods/framework/MMKV_Kotlin.framework')
         raise "
         Kotlin framework 'MMKV_Kotlin' doesn't exist yet, so a proper Xcode project can't be generated.

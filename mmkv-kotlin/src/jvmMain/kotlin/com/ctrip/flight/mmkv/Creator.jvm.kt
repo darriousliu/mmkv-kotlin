@@ -1,11 +1,11 @@
 package com.ctrip.flight.mmkv
 
 actual fun defaultMMKV(): MMKV_KMP {
-    return NativeMMKV.defaultMMKV(MMKVMode.SINGLE_PROCESS.ordinal, null)
+    return NativeMMKV.defaultMMKV(MMKVMode.SINGLE_PROCESS.rawValue, null)
 }
 
 actual fun defaultMMKV(cryptKey: String): MMKV_KMP {
-    return NativeMMKV.defaultMMKV(MMKVMode.SINGLE_PROCESS.ordinal, cryptKey)
+    return NativeMMKV.defaultMMKV(MMKVMode.SINGLE_PROCESS.rawValue, cryptKey)
 }
 
 actual fun mmkvWithID(
@@ -14,5 +14,5 @@ actual fun mmkvWithID(
     cryptKey: String?,
     rootPath: String?
 ): MMKV_KMP {
-    return NativeMMKV.mmkvWithID(mmapId, mode.ordinal, cryptKey, rootPath)
+    return NativeMMKV.mmkvWithID(mmapId, mode.rawValue, cryptKey, rootPath)
 }

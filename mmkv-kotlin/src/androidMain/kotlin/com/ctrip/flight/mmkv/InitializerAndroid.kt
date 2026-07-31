@@ -18,6 +18,7 @@ package com.ctrip.flight.mmkv
 
 import android.content.Context
 import com.tencent.mmkv.MMKV
+import com.tencent.mmkv.MMKVHandler
 
 /**
  * Android MMKV initialize function
@@ -39,3 +40,11 @@ fun initialize(context: Context, rootDir: String, logLevel: MMKVLogLevel): Strin
 fun initialize(context: Context, loader: MMKV.LibLoader, logLevel: MMKVLogLevel): String = MMKV.initialize(context, loader, logLevel.rawValue)
 
 fun initialize(context: Context, rootDir: String, loader: MMKV.LibLoader, logLevel: MMKVLogLevel): String = MMKV.initialize(context, rootDir, loader, logLevel.rawValue)
+
+fun initialize(
+    context: Context,
+    rootDir: String,
+    loader: MMKV.LibLoader,
+    logLevel: MMKVLogLevel,
+    handler: MMKVHandler
+): String = MMKV.initialize(context, rootDir, loader, logLevel.rawValue, handler)

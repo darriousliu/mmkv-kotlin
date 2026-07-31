@@ -1,12 +1,13 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.vanniktech.maven.publish)
 }
 
-version = properties["version"].toString()
-group = properties["group"].toString()
+version = findProperty("version").toString()
+group = findProperty("group").toString()
 
 kotlin {
     jvmToolchain(22)
@@ -15,28 +16,71 @@ kotlin {
     }
 }
 
-val processBuild = tasks.register<Exec>("processBuild") {
+val isLinux = System.getProperty("os.name").startsWith("Linux")
+val nativeBuildDirectory = layout.buildDirectory.dir("native")
+val nativeLibrary = nativeBuildDirectory.map { it.file("libmmkvc.so") }
+val nativeHash = nativeBuildDirectory.map { it.file("build-linux.hash") }
+
+val configureNative = tasks.register<Exec>("configureNative") {
     onlyIf {
-        System.getProperty("os.name").startsWith("Linux")
+        isLinux
     }
-    workingDir = project.file(".")
     commandLine(
-        "bash", "-c",
-        """
-            mkdir -p build_cpp && \
-            cd build_cpp && \
-            cmake .. && \
-            make && \
-            sha256sum libmmkvc.so | cut -d ' ' -f 1 > build-linux.hash
-        """.trimIndent()
+        "cmake",
+        "-S", project.projectDir.absolutePath,
+        "-B", nativeBuildDirectory.get().asFile.absolutePath,
+        "-DCMAKE_BUILD_TYPE=Release",
     )
 }
 
-// 配置JVM的processResources任务
+val buildNative = tasks.register<Exec>("buildNative") {
+    onlyIf { isLinux }
+    dependsOn(configureNative)
+    commandLine(
+        "cmake",
+        "--build", nativeBuildDirectory.get().asFile.absolutePath,
+        "--config", "Release",
+        "--parallel",
+    )
+}
+
+val processBuild = tasks.register("processBuild") {
+    onlyIf { isLinux }
+    dependsOn(buildNative)
+    doLast {
+        nativeHash.get().asFile.writeText(
+            nativeLibrary.get().asFile.sha256() + System.lineSeparator()
+        )
+    }
+}
+
 tasks.named<ProcessResources>("processResources") {
-    dependsOn(processBuild)
-    from(project.file("build_cpp/libmmkvc.so"))
-    from(project.file("build_cpp/build-linux.hash"))
+    if (isLinux) {
+        dependsOn(processBuild)
+        from(nativeLibrary)
+        from(nativeHash)
+    }
+}
+
+tasks.named<Jar>("jar") {
+    doFirst {
+        check(isLinux) {
+            "The Linux native artifact must be built and published on Linux."
+        }
+    }
+}
+
+fun File.sha256(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    inputStream().buffered().use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
 mavenPublishing {

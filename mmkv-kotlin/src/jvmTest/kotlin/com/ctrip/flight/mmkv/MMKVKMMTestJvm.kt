@@ -17,7 +17,6 @@
 package com.ctrip.flight.mmkv
 
 
-import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -33,7 +32,7 @@ class MMKVKotlinTestJvm {
 
     @BeforeTest
     fun setUp() {
-        initialize(File(System.getProperty("user.home")).resolve(".cache").absolutePath)
+        initialize(JvmTestEnvironment.rootDir.absolutePath)
         mmkvTest = MMKVKotlinTest().apply {
             setUp()
         }
@@ -42,6 +41,7 @@ class MMKVKotlinTestJvm {
     @AfterTest
     fun setDown() {
         mmkvTest.testDown()
+        mmkvTest.mmkv.close()
     }
 
     @Test

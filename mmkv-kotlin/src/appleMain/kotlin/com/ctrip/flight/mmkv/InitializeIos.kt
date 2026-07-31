@@ -19,6 +19,7 @@
 package com.ctrip.flight.mmkv
 
 import cocoapods.MMKV.MMKV
+import cocoapods.MMKV.MMKVHandlerProtocol
 import kotlinx.cinterop.ExperimentalForeignApi
 
 /**
@@ -31,3 +32,10 @@ fun initialize(rootDir: String? = null): String = MMKV.initializeMMKV(rootDir)
 fun initialize(rootDir: String? = null, logLevel: MMKVLogLevel): String = MMKV.initializeMMKV(rootDir, logLevel.rawValue)
 
 fun initialize(rootDir: String? = null, groupDir: String, logLevel: MMKVLogLevel): String = MMKV.initializeMMKV(rootDir, groupDir, logLevel.rawValue)
+
+fun initialize(
+    rootDir: String? = null,
+    groupDir: String,
+    logLevel: MMKVLogLevel,
+    handler: MMKVHandlerProtocol
+): String = MMKV.initializeMMKV(rootDir, groupDir, logLevel.rawValue, handler)

@@ -63,3 +63,8 @@ internal fun File.sha256(): String {
 
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
+
+internal fun ByteArray.sha256(): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest(this)
+        .joinToString("") { "%02x".format(it) }

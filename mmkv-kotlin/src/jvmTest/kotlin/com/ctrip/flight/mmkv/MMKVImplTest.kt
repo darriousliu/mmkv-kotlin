@@ -5,24 +5,32 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.lang.foreign.MemorySegment
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MMKVImplTest {
-    // $HOME/.cache
-    val tempFolder = File(System.getProperty("user.home")).resolve(".cache")
+    val tempFolder = JvmTestEnvironment.workDir
 
     private lateinit var mmkvRootDir: File
     private lateinit var mmkv: MMKV_KMP
 
     @BeforeTest
     fun setup() {
-        mmkvRootDir = tempFolder.resolve("mmkv-test")
-        if (!NativeMMKV.isInitialized) {
-            initialize(mmkvRootDir.absolutePath)
-        }
+        mmkvRootDir = JvmTestEnvironment.rootDir
+        initialize(mmkvRootDir.absolutePath)
         mmkv = defaultMMKV()
     }
 
@@ -30,6 +38,7 @@ class MMKVImplTest {
     fun tearDown() {
         mmkv.clearAll()
         mmkv.clearMemoryCache()
+        mmkv.close()
     }
 
     // 字符串值测试
@@ -343,9 +352,104 @@ class MMKVImplTest {
 
             // 验证仍然可以访问之前的数据
             assertEquals("secretValue", encryptedMMKV.takeString("secretKey", ""))
+
+            // null is the supported way to reset the in-memory crypt key.
+            encryptedMMKV.checkReSetCryptKey(null)
         } finally {
             encryptedMMKV.close()
         }
+    }
+
+    @Test
+    fun testCloseIsIdempotentAndRejectsFurtherUse() {
+        val closeTest = mmkvWithID("close-${System.nanoTime()}")
+        closeTest["key"] = "value"
+
+        closeTest.close()
+        closeTest.close()
+
+        assertFailsWith<IllegalStateException> {
+            closeTest.containsKey("key")
+        }
+    }
+
+    @Test
+    fun testAliasesShareNativeHandleUntilLastLeaseCloses() {
+        val id = "alias-${System.nanoTime()}"
+        val first = mmkvWithID(id)
+        val second = mmkvWithID(id)
+        try {
+            first["key"] = "value"
+            first.close()
+
+            assertFailsWith<IllegalStateException> {
+                first.getString("key")
+            }
+            assertEquals("value", second.getString("key"))
+        } finally {
+            first.close()
+            second.close()
+        }
+    }
+
+    @Test
+    fun testConcurrentFactoryAndLastCloseAreLinearized() {
+        val id = "factory-close-${System.nanoTime()}"
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            repeat(250) { generation ->
+                val current = mmkvWithID(id)
+                current["generation"] = generation
+                val start = CountDownLatch(1)
+                val closeFuture = executor.submit {
+                    start.await()
+                    current.close()
+                }
+                val createFuture = executor.submit<MMKV_KMP> {
+                    start.await()
+                    mmkvWithID(id)
+                }
+
+                start.countDown()
+                closeFuture.get(30, TimeUnit.SECONDS)
+                val replacement = createFuture.get(30, TimeUnit.SECONDS)
+                try {
+                    replacement["verified"] = generation
+                    assertEquals(generation, replacement.getInt("verified"))
+                } finally {
+                    replacement.close()
+                }
+            }
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun testInitializeIsIdempotentButRejectsRootReplacement() {
+        initialize(mmkvRootDir.absolutePath)
+
+        val error = assertFailsWith<IllegalStateException> {
+            initialize(tempFolder.resolve("different-root").absolutePath)
+        }
+        assertTrue(error.message.orEmpty().contains("already initialized"))
+    }
+
+    @Test
+    fun testVersionUsesBorrowedNativeString() {
+        repeat(10) {
+            assertEquals("v2.4.1", version())
+        }
+    }
+
+    @Test
+    fun testNativeExceptionsIncludeOperationAndCause() {
+        val error = assertFailsWith<IllegalStateException> {
+            NativeMMKV.getInt(MemorySegment.NULL, "key", 0)
+        }
+
+        assertTrue(error.message.orEmpty().contains("getInt"))
+        assertTrue(error.message.orEmpty().contains("handle is null"))
     }
 
     // MMKV ID测试

@@ -1,19 +1,27 @@
-cmake_minimum_required(VERSION 3.10)
-project(mmkv_binding)
+cmake_minimum_required(VERSION 3.20)
 
-# Set C++ standard
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING
+        "Minimum supported macOS version")
+endif()
+if(NOT DEFINED CMAKE_OSX_ARCHITECTURES)
+    set(CMAKE_OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}" CACHE STRING
+        "Single architecture built by this CMake invocation")
+endif()
+if(CMAKE_OSX_ARCHITECTURES MATCHES ";")
+    message(FATAL_ERROR
+        "Build arm64 and x86_64 separately, then combine them with lipo. "
+        "MMKV uses architecture-specific ARMv8 assembly.")
+endif()
+
+project(mmkv_binding LANGUAGES C CXX ASM)
+
+# The JVM binding uses MMKV's portable POSIX implementation on macOS.
 add_compile_definitions(FORCE_POSIX)
 
-# Add MMKV as a subdirectory
-add_subdirectory(${CMAKE_SOURCE_DIR}/../../MMKV/POSIX/src mmkv)
+include("${CMAKE_CURRENT_LIST_DIR}/../native/cmake/MMKVC.cmake")
+add_mmkvc_library()
 
-# Create shared library
-add_library(mmkv_binding SHARED src/native-binding-macos.cpp)
-
-# Link against MMKV static library
-target_link_libraries(mmkv_binding PRIVATE mmkv)
-
-# Set output name to mmkvc.so
-set_target_properties(mmkv_binding PROPERTIES OUTPUT_NAME "mmkvc")
+message(STATUS
+    "Building mmkvc for macOS ${CMAKE_OSX_ARCHITECTURES}, "
+    "deployment target ${CMAKE_OSX_DEPLOYMENT_TARGET}")

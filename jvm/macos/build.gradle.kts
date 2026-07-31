@@ -1,12 +1,13 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.vanniktech.maven.publish)
 }
 
-version = properties["version"].toString()
-group = properties["group"].toString()
+version = findProperty("version").toString()
+group = findProperty("group").toString()
 
 kotlin {
     jvmToolchain(22)
@@ -15,28 +16,93 @@ kotlin {
     }
 }
 
-val processBuild = tasks.register<Exec>("processBuild") {
-    onlyIf {
-        System.getProperty("os.name").startsWith("Mac")
+val isMacOS = System.getProperty("os.name").startsWith("Mac")
+val deploymentTarget = providers.gradleProperty("mmkv.macos.deploymentTarget").orElse("12.0")
+val nativeBuildRoot = layout.buildDirectory.dir("native")
+val universalLibrary = nativeBuildRoot.map { it.file("libmmkvc.dylib") }
+val nativeHash = nativeBuildRoot.map { it.file("build-macos.hash") }
+
+fun registerMacSlice(architecture: String): TaskProvider<Exec> {
+    val capitalizedArchitecture = architecture.replaceFirstChar(Char::uppercaseChar)
+    val sliceDirectory = nativeBuildRoot.map { it.dir(architecture) }
+    val configure = tasks.register<Exec>("configureNative$capitalizedArchitecture") {
+        onlyIf { isMacOS }
+        commandLine(
+            "cmake",
+            "-S", project.projectDir.absolutePath,
+            "-B", sliceDirectory.get().asFile.absolutePath,
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DCMAKE_OSX_ARCHITECTURES=$architecture",
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=${deploymentTarget.get()}",
+        )
     }
-    workingDir = project.file(".")
-    commandLine(
-        "zsh", "-c",
-        """
-            mkdir -p build_cpp && \
-            cd build_cpp && \
-            cmake .. && \
-            make && \
-            echo $(shasum -a 256 libmmkvc.dylib | cut -d ' ' -f 1) > build-macos.hash
-        """.trimIndent()
-    )
+    return tasks.register<Exec>("buildNative$capitalizedArchitecture") {
+        onlyIf { isMacOS }
+        dependsOn(configure)
+        commandLine(
+            "cmake",
+            "--build", sliceDirectory.get().asFile.absolutePath,
+            "--config", "Release",
+            "--parallel",
+        )
+    }
 }
 
-// 配置JVM的processResources任务
+val buildNativeArm64 = registerMacSlice("arm64")
+val buildNativeX86_64 = registerMacSlice("x86_64")
+
+val processBuild = tasks.register<Exec>("processBuild") {
+    onlyIf {
+        isMacOS
+    }
+    dependsOn(buildNativeArm64, buildNativeX86_64)
+    val arm64Library = nativeBuildRoot.map { it.file("arm64/libmmkvc.dylib") }
+    val x86_64Library = nativeBuildRoot.map { it.file("x86_64/libmmkvc.dylib") }
+    commandLine(
+        "lipo",
+        "-create",
+        arm64Library.get().asFile.absolutePath,
+        x86_64Library.get().asFile.absolutePath,
+        "-output",
+        universalLibrary.get().asFile.absolutePath,
+    )
+    doFirst {
+        universalLibrary.get().asFile.parentFile.mkdirs()
+    }
+    doLast {
+        nativeHash.get().asFile.writeText(
+            universalLibrary.get().asFile.sha256() + System.lineSeparator()
+        )
+    }
+}
+
 tasks.named<ProcessResources>("processResources") {
-    dependsOn(processBuild)
-    from(project.file("build_cpp/libmmkvc.dylib"))
-    from(project.file("build_cpp/build-macos.hash"))
+    if (isMacOS) {
+        dependsOn(processBuild)
+        from(universalLibrary)
+        from(nativeHash)
+    }
+}
+
+tasks.named<Jar>("jar") {
+    doFirst {
+        check(isMacOS) {
+            "The macOS native artifact must be built and published on macOS."
+        }
+    }
+}
+
+fun File.sha256(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    inputStream().buffered().use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
 mavenPublishing {

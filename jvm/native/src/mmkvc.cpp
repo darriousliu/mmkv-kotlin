@@ -138,7 +138,7 @@ MMKVCStringList *copy_string_list(const std::vector<std::string> &strings) {
 }
 
 size_t checked_size(const uint64_t size) {
-    if (size > static_cast<uint64_t>(std::numeric_limits<size_t>::max())) {
+    if (size > static_cast<uint64_t>((std::numeric_limits<size_t>::max)())) {
         throw std::length_error("native buffer size exceeds size_t");
     }
     return static_cast<size_t>(size);

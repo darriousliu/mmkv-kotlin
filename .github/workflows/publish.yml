@@ -1,43 +1,136 @@
-name: Build & Publish
+name: Publish to Maven Central
 
 on:
-  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]*'
+      - '[0-9]*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  prepare:
+    name: Resolve release version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
-  publish-mmkv-kotlin:
+    steps:
+      - name: Validate tag
+        id: version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "Tag '$GITHUB_REF_NAME' is not a supported release tag (for example: v1.5.1 or 1.5.1-alpha01)." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  publish-kmp:
+    name: Publish KMP library
+    needs: prepare
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Validate Gradle Wrapper
-        uses: gradle/wrapper-validation-action@v3
+        uses: gradle/actions/wrapper-validation@v4
 
-      - name: Set up JDK 21
+      - name: Set up JDK 22
         uses: actions/setup-java@v4
         with:
-          distribution: 'zulu'
-          java-version: 25
-    
-      - name: Setup Gradle
+          distribution: zulu
+          java-version: 22
+
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Cache Build Tooling
+      - name: Cache Kotlin/Native
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.konan
-          key: ${{ runner.os }}-gradle-${{ hashFiles('*.gradle.kts') }}
-        
-      - name: Build All
-        run: pod repo update --verbose && ./gradlew :mmkv-kotlin:assemble
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
-      - name: Publish to MavenCentral
-        run: ./gradlew :mmkv-kotlin:publishAllPublicationsToMavenCentralRepository
+      - name: Update CocoaPods specs
+        run: pod repo update
+
+      - name: Build and publish KMP library
+        run: >-
+          ./gradlew
+          :mmkv-kotlin:publishAndReleaseToMavenCentral
+          -Pversion=${{ needs.prepare.outputs.version }}
+          --stacktrace
+          --no-daemon
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
+  publish-desktop-native:
+    name: Publish desktop Native library (${{ matrix.platform }})
+    needs: prepare
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            runner: ubuntu-24.04
+            project: ':jvm:linux'
+            gradle: './gradlew'
+          - platform: macOS
+            runner: macos-26
+            project: ':jvm:macos'
+            gradle: './gradlew'
+          - platform: Windows
+            runner: windows-2025
+            project: ':jvm:windows'
+            gradle: '.\gradlew.bat'
+
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up JDK 22
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 22
+
+      - name: Set up MSBuild
+        if: matrix.platform == 'Windows'
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and publish desktop Native library
+        run: >-
+          ${{ matrix.gradle }}
+          ${{ matrix.project }}:publishAndReleaseToMavenCentral
+          -Pversion=${{ needs.prepare.outputs.version }}
+          --stacktrace
+          --no-daemon
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

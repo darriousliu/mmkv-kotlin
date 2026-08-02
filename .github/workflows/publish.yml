@@ -69,7 +69,7 @@ jobs:
         run: >-
           ./gradlew
           :mmkv-kotlin:publishAndReleaseToMavenCentral
-          -Pversion=${{ needs.prepare.outputs.version }}
+          "-Pversion=${{ needs.prepare.outputs.version }}"
           --stacktrace
           --no-daemon
         env:
@@ -128,7 +128,7 @@ jobs:
         run: >-
           ${{ matrix.gradle }}
           ${{ matrix.project }}:publishAndReleaseToMavenCentral
-          -Pversion=${{ needs.prepare.outputs.version }}
+          "-Pversion=${{ needs.prepare.outputs.version }}"
           --stacktrace
           --no-daemon
         env:

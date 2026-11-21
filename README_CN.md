@@ -10,15 +10,25 @@ MMKV-Kotlin 是对 [MMKV](https://github.com/Tencent/MMKV) 到 Kotlin Multiplatf
 
 ```kotlin
 dependencies { 
-    implementation("io.github.darriousliu:mmkv-kotlin:1.5.1")
+    implementation("io.github.darriousliu:mmkv-kotlin:1.5.2")
 }
 ```
 
-1.5.1 基于 `Kotlin 2.4.10` 与 `MMKV 2.4.1`。Apple 平台最低版本为
-iOS 15 与 macOS 12。
+当前源码使用 Kotlin 2.4.21、Android Gradle Plugin 9.5.2 和 MMKV 2.4.3 构建
+MMKV-Kotlin 1.5.2。Apple 平台最低支持 iOS 15 和 macOS 12。
 
-使用本地发布的 1.5.1 时，请把 `mavenLocal()` 放在远程仓库之前。Android
-也会因此优先解析本地构建、包含 32 位 ABI 的 `com.tencent:mmkv:2.4.1`。
+Android 默认依赖官方的 `com.tencent:mmkv:2.4.3`。若要同时支持 `armeabi-v7a`、
+`x86`、`arm64-v8a` 和 `x86_64`，请先确认本地 MMKV 子模块已应用四 ABI 构建修改，
+然后从仓库根目录运行以下命令，将定制 AAR 发布到相同坐标。
+
+```sh
+cd MMKV/Android/MMKV
+./gradlew :mmkv:publishToMavenLocal -PVERSION_NAME_PREFIX=2.4.3
+```
+
+定制构建的默认发布版本为 `2.4.3-32-support`，上述参数将本次发布的版本指定为
+`2.4.3`。使用此 AAR 和本地发布的 MMKV-Kotlin 1.5.2 时，请在使用方工程的
+`dependencyResolutionManagement.repositories` 中把 `mavenLocal()` 放在远程仓库之前。
 
 **支持 iOS/macOS 的 Kotlin Multiplatform:**
 
@@ -29,7 +39,7 @@ iOS 15 与 macOS 12。
 
 ```kotlin
 dependencies { 
-    implementation("io.github.darriousliu:mmkv-kotlin-android:1.5.1")
+    implementation("io.github.darriousliu:mmkv-kotlin-android:1.5.2")
 }
 ```
 
@@ -38,13 +48,13 @@ dependencies {
 ```kotlin
 dependencies { 
     // Intel 芯片
-    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.5.1")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.5.2")
     
     // Apple Silicon
-    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.5.1")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.5.2")
 }
 ```
-注意，如果你的工程为 macOS 的 Kotlin/Native 可执行程序工程，或者它直接向一个 iOS 应用程序工程提供 framework，那么您需要手动在工程中添加对 MMKV 的依赖，并可能需要添加对 MMKV 及 MMKVCore 的 `linkerOpts`：
+如果工程生成 macOS 可执行文件，或直接向 iOS 应用提供 framework，请添加 MMKV pod。若还需要为 MMKV 和 MMKVCore 配置链接参数，可参考下面使用 CocoaPods 默认 Debug 构建目录的 macOS 示例。
 
 ```kotlin
 kotlin {
@@ -52,9 +62,9 @@ kotlin {
         binaries {
             // ......
             all {
-              val moduleName = "mmkv_operator"
-              val mmkvPath = "${buildDir.absolutePath}/cocoapods/synthetic/OSX/$moduleName/build/Release/MMKV"
-              val mmkvCorePath = "${buildDir.absolutePath}/cocoapods/synthetic/OSX/$moduleName//build/Release/MMKVCore"
+                val podProducts = project.layout.buildDirectory.dir("cocoapods/synthetic/macos/build/Debug").get().asFile
+                val mmkvPath = podProducts.resolve("MMKV").absolutePath
+                val mmkvCorePath = podProducts.resolve("MMKVCore").absolutePath
                 linkerOpts += listOf(
                     "-F$mmkvPath",
                     "-rpath", mmkvPath,
@@ -69,7 +79,7 @@ kotlin {
     cocoapods {
         // ......
         pod(name = "MMKV") {
-            version = "2.4.1"
+            version = "2.4.3"
             moduleName = "MMKV"
         }
     }
@@ -87,13 +97,13 @@ kotlin {
     jvm()
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.darriousliu:mmkv-kotlin:1.5.1")
+            implementation("io.github.darriousliu:mmkv-kotlin:1.5.2")
         }
         jvmMain.dependencies {
             // 按实际运行平台只选择一个。
-            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.5.1")
-            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.5.1")
-            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.5.1")
+            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.5.2")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.5.2")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.5.2")
         }
     }
 }

@@ -97,7 +97,7 @@ class MMKVKotlinTest {
     }
 
     fun testString() {
-        val str = "Hello MMKV with Kotlin"
+        val str = "Hello\u0000世界🌍"
         val result = mmkv.set("String", str)
         assertEquals(true, result)
         val value0 = mmkv.getString("String")
@@ -107,6 +107,9 @@ class MMKVKotlinTest {
         val emptyStr = "Empty"
         val value2 = mmkv.getString(KEY_NOT_EXIST, emptyStr)
         assertEquals(emptyStr, value2)
+
+        assertEquals(true, mmkv.set("StringBytes", str.encodeToByteArray()))
+        assertEquals(str, mmkv.getString("StringBytes"))
     }
 
     fun testByteArray() {
@@ -117,6 +120,10 @@ class MMKVKotlinTest {
         assertContentEquals(byteArray, value0)
         val value1 = mmkv.getByteArray(KEY_NOT_EXIST)
         assertContentEquals(null, value1)
+
+        val empty = byteArrayOf()
+        assertEquals(true, mmkv.set("ByteArray", empty))
+        assertContentEquals(empty, mmkv.getByteArray("ByteArray", byteArray))
     }
 
     fun testUInt() {

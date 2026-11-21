@@ -24,12 +24,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SmallTest
 import androidx.test.internal.runner.junit4.AndroidJUnit4ClassRunner
 import androidx.test.platform.app.InstrumentationRegistry
+import com.tencent.mmkv.MMKV
 import kotlinx.parcelize.Parcelize
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Android unit test
@@ -69,6 +71,25 @@ class MMKVKotlinTestAndroid {
         testUInt()
         testStringSet()
         testULong()
+    }
+
+    @Test
+    fun firstWriteAfterReopeningStoreWithExpiration() {
+        val id = "reopen-with-expiration"
+        try {
+            mmkvWithID(id).withOpen {
+                assertTrue((this as MMKVImpl).platformMMKV.enableAutoKeyExpire(MMKV.ExpireNever))
+                assertTrue(set("existing", "persisted"))
+                sync()
+            }
+            mmkvWithID(id).withOpen {
+                assertTrue(set("new", "ABCD"))
+                assertEquals("ABCD", getString("new"))
+                assertEquals("persisted", getString("existing"))
+            }
+        } finally {
+            MMKV.removeStorage(id)
+        }
     }
 
     @Parcelize

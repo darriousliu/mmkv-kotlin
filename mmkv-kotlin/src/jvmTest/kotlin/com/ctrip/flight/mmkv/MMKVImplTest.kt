@@ -335,28 +335,39 @@ class MMKVImplTest {
     // 加密测试
     @Test
     fun testEncryption() {
-        // 使用加密密钥创建MMKV实例
         val encryptedId = "encryptedMMKV"
         val cryptKey = "my-secret-key"
-        val encryptedMMKV = mmkvWithID(encryptedId, MMKVMode.SINGLE_PROCESS, cryptKey)
+        mmkvWithID(encryptedId, cryptKey = cryptKey).withOpen {
+            assertTrue(set("key", "first"))
+            assertTrue(set("key", "updated"))
+            sync()
+        }
 
-        try {
-            // 写入加密数据
-            encryptedMMKV["secretKey"] = "secretValue"
+        mmkvWithID(encryptedId, cryptKey = cryptKey).withOpen {
+            assertEquals("updated", getString("key"))
+            // checkReSetCryptKey changes the active key without re-encrypting stored data.
+            clearAll()
+            checkReSetCryptKey(null)
+            assertTrue(set("key", "plain"))
+            sync()
+        }
+        mmkvWithID(encryptedId).withOpen {
+            assertEquals("plain", getString("key"))
+        }
+    }
 
-            // 读取加密数据
-            assertEquals("secretValue", encryptedMMKV.getString("secretKey", ""))
+    @Test
+    fun testBackupToAliasOfSourceDirectoryPreservesData() {
+        val id = "backup-alias"
+        mmkvWithID(id).withOpen {
+            assertTrue(set("key", "persisted"))
+            sync()
+        }
 
-            // 重设加密密钥
-            encryptedMMKV.checkReSetCryptKey("new-secret-key")
+        assertTrue(backupOneToDirectory(id, mmkvRootDir.resolve(".").absolutePath, null))
 
-            // 验证仍然可以访问之前的数据
-            assertEquals("secretValue", encryptedMMKV.getString("secretKey", ""))
-
-            // null is the supported way to reset the in-memory crypt key.
-            encryptedMMKV.checkReSetCryptKey(null)
-        } finally {
-            encryptedMMKV.close()
+        mmkvWithID(id).withOpen {
+            assertEquals("persisted", getString("key"))
         }
     }
 
@@ -438,7 +449,7 @@ class MMKVImplTest {
     @Test
     fun testVersionUsesBorrowedNativeString() {
         repeat(10) {
-            assertEquals("v2.4.1", version())
+            assertEquals("v2.4.3", version())
         }
     }
 
@@ -623,6 +634,20 @@ class MMKVImplTest {
         // 移除
         mmkv.removeValueForKey(emptyKey)
         assertFalse(mmkv.containsKey(emptyKey))
+    }
+
+    @Test
+    fun testNulInKeyDoesNotOverwriteOrRemoveItsPrefix() {
+        val key = "prefix"
+        val invalidKey = "prefix\u0000suffix"
+        mmkv[key] = "original"
+        mmkv["other"] = 1
+
+        assertFailsWith<IllegalArgumentException> { mmkv[invalidKey] = "changed" }
+        assertFailsWith<IllegalArgumentException> { mmkv.getString(invalidKey) }
+        assertFailsWith<IllegalArgumentException> { mmkv.removeValuesForKeys(listOf("other", invalidKey)) }
+        assertEquals("original", mmkv.getString(key))
+        assertTrue(mmkv.containsKey("other"))
     }
 
     // 边缘情况测试 - 超长键和值

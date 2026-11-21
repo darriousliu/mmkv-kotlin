@@ -18,9 +18,7 @@ package com.ctrip.flight.mmkv
 
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.toKString
 import platform.Foundation.*
-import platform.posix.getenv
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.test.*
 
@@ -36,7 +34,7 @@ class MMKVKotlinTestIos {
     @BeforeTest
     @OptIn(ExperimentalForeignApi::class)
     fun setUp() {
-        initialize("/Users/${getenv("USER")!!.toKString()}/Downloads")
+        initialize("${NSTemporaryDirectory()}/mmkv-kotlin-tests")
         mmkvTest = MMKVKotlinTest().apply {
             setUp()
         }

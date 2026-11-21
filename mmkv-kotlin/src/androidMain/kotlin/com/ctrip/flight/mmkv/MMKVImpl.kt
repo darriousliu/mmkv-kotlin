@@ -57,7 +57,7 @@ class MMKVImpl internal constructor(internal val platformMMKV: MMKV) : MMKV_KMP 
         message = "Renamed to 'getString' for clarity, as the 'take' prefix could be confusing.",
         replaceWith = ReplaceWith("getString(key, default)")
     )
-    override fun takeString(key: String, default: String): String = platformMMKV.decodeString(key, default) ?: default
+    override fun takeString(key: String, default: String): String = getString(key, default)
 
     @Deprecated(
         message = "Renamed to 'getBoolean' for clarity, as the 'take' prefix could be confusing.",
@@ -113,7 +113,15 @@ class MMKVImpl internal constructor(internal val platformMMKV: MMKV) : MMKV_KMP 
     )
     override fun takeStringSet(key: String, default: Set<String>?): Set<String>? = platformMMKV.decodeStringSet(key, default)
 
-    override fun getString(key: String, default: String): String = platformMMKV.decodeString(key, default) ?: default
+    override fun getString(key: String, default: String): String {
+        val bytes = platformMMKV.decodeBytes(key) ?: return default
+        return try {
+            bytes.decodeToString(throwOnInvalidSequence = true)
+        } catch (_: CharacterCodingException) {
+            // Android's Java API also writes JNI Modified UTF-8.
+            platformMMKV.decodeString(key, default) ?: default
+        }
+    }
 
     override fun getBoolean(key: String, default: Boolean): Boolean = platformMMKV.getBoolean(key, default)
 

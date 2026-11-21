@@ -13,7 +13,7 @@ function(add_mmkvc_library)
 
     add_subdirectory("${mmkv_core_dir}" "${CMAKE_CURRENT_BINARY_DIR}/mmkv-core")
 
-    # The official 2.4.1 C bridge exports names also used by this JVM
+    # The upstream C bridge exports names also used by this JVM
     # compatibility bridge. Keep Core itself untouched and omit that one
     # translation unit only for the mmkvc build.
     get_target_property(mmkv_core_sources core SOURCES)

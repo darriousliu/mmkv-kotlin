@@ -2,6 +2,18 @@
 
 - Date format: YYYY-MM-dd
 
+## v1.5.2 / 2026-11-21
+
+* Updated MMKV to 2.4.3, Kotlin to 2.4.21, Android Gradle Plugin to 9.5.2,
+  and the Gradle wrapper to 9.9.2
+* Ported the four-ABI Android build to MMKV 2.4.3 for local Maven publication
+* Preserved embedded NUL characters in JVM string values and in UTF-8 values
+  read on Android. The JVM binding now rejects keys containing NUL to prevent
+  a key from addressing another entry with the same prefix
+* Added regression coverage for the first write after reopening an Android
+  store with key expiration enabled, encrypted JVM writes, backups to the
+  source directory through an alternate path, and empty byte arrays
+
 ## v1.5.1 / 2026-07-31
 
 * Based on `Kotlin 2.4.10` and `MMKV 2.4.1`

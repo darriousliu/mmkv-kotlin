@@ -87,14 +87,6 @@ private class NativeBindings(
         "setInt",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_INT),
     )
-    val getString = bind(
-        "getString",
-        FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS),
-    )
-    val setString = bind(
-        "setString",
-        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS),
-    )
     val getFloat = bind(
         "getFloat",
         FunctionDescriptor.of(JAVA_FLOAT, ADDRESS, ADDRESS, JAVA_FLOAT),
@@ -413,88 +405,65 @@ internal object NativeMMKV {
     }
 
     fun getInt(mmkv: MemorySegment, key: String, default: Int): Int = useArena {
-        checked("getInt") { it.getInt.invoke(mmkv, allocateFrom(key), default) as Int }
+        checked("getInt") { it.getInt.invoke(mmkv, allocateKey(key), default) as Int }
     }
 
     fun setInt(mmkv: MemorySegment, key: String, value: Int): Boolean = useArena {
-        checked("setInt") { it.setInt.invoke(mmkv, allocateFrom(key), value) as Boolean }
+        checked("setInt") { it.setInt.invoke(mmkv, allocateKey(key), value) as Boolean }
     }
 
-    fun getString(mmkv: MemorySegment, key: String, default: String): String {
-        val pointer = useArena {
-            checked("getString") {
-                it.getString.invoke(
-                    mmkv,
-                    allocateFrom(key),
-                    allocateFrom(default),
-                ) as MemorySegment
-            }
-        }
-        if (pointer.isNullPointer()) {
-            return default
-        }
-        return try {
-            pointer.readRequiredString("getString")
-        } finally {
-            free(pointer)
-        }
-    }
+    // MMKV uses the same length-prefixed payload for strings and bytes.
+    fun getString(mmkv: MemorySegment, key: String, default: String): String =
+        getByteArray(mmkv, key, null)?.decodeToString() ?: default
 
-    fun setString(mmkv: MemorySegment, key: String, value: String): Boolean = useArena {
-        checked("setString") {
-            it.setString.invoke(
-                mmkv,
-                allocateFrom(key),
-                allocateFrom(value),
-            ) as Boolean
-        }
-    }
+    fun setString(mmkv: MemorySegment, key: String, value: String): Boolean =
+        setByteArray(mmkv, key, value.encodeToByteArray())
 
     fun getFloat(mmkv: MemorySegment, key: String, default: Float): Float = useArena {
         checked("getFloat") {
-            it.getFloat.invoke(mmkv, allocateFrom(key), default) as Float
+            it.getFloat.invoke(mmkv, allocateKey(key), default) as Float
         }
     }
 
     fun setFloat(mmkv: MemorySegment, key: String, value: Float): Boolean = useArena {
         checked("setFloat") {
-            it.setFloat.invoke(mmkv, allocateFrom(key), value) as Boolean
+            it.setFloat.invoke(mmkv, allocateKey(key), value) as Boolean
         }
     }
 
     fun getLong(mmkv: MemorySegment, key: String, default: Long): Long = useArena {
         checked("getLong") {
-            it.getLong.invoke(mmkv, allocateFrom(key), default) as Long
+            it.getLong.invoke(mmkv, allocateKey(key), default) as Long
         }
     }
 
     fun setLong(mmkv: MemorySegment, key: String, value: Long): Boolean = useArena {
         checked("setLong") {
-            it.setLong.invoke(mmkv, allocateFrom(key), value) as Boolean
+            it.setLong.invoke(mmkv, allocateKey(key), value) as Boolean
         }
     }
 
     fun getDouble(mmkv: MemorySegment, key: String, default: Double): Double = useArena {
         checked("getDouble") {
-            it.getDouble.invoke(mmkv, allocateFrom(key), default) as Double
+            it.getDouble.invoke(mmkv, allocateKey(key), default) as Double
         }
     }
 
     fun setDouble(mmkv: MemorySegment, key: String, value: Double): Boolean = useArena {
         checked("setDouble") {
-            it.setDouble.invoke(mmkv, allocateFrom(key), value) as Boolean
+            it.setDouble.invoke(mmkv, allocateKey(key), value) as Boolean
         }
     }
 
     fun getBoolean(mmkv: MemorySegment, key: String, default: Boolean): Boolean = useArena {
         checked("getBoolean") {
-            it.getBoolean.invoke(mmkv, allocateFrom(key), default) as Boolean
+            it.getBoolean.invoke(mmkv, allocateKey(key), default) as Boolean
         }
     }
 
     fun setBoolean(mmkv: MemorySegment, key: String, value: Boolean): Boolean = useArena {
         checked("setBoolean") {
-            it.setBoolean.invoke(mmkv, allocateFrom(key), value) as Boolean
+            it.setBoolean.invoke(mmkv, allocateKey(key), value) as Boolean
         }
     }
 
@@ -503,7 +472,7 @@ internal object NativeMMKV {
         val memoryPointer = checked("getByteArray") {
             it.getByteArray.invoke(
                 mmkv,
-                allocateFrom(key),
+                allocateKey(key),
                 sizePointer,
             ) as MemorySegment
         }
@@ -535,7 +504,7 @@ internal object NativeMMKV {
         checked("setByteArray") {
             it.setByteArray.invoke(
                 mmkv,
-                allocateFrom(key),
+                allocateKey(key),
                 valuePointer,
                 value.size.toLong(),
             ) as Boolean
@@ -546,7 +515,7 @@ internal object NativeMMKV {
         (checked("getUInt") {
             it.getUInt.invoke(
                 mmkv,
-                allocateFrom(key),
+                allocateKey(key),
                 default.toInt(),
             ) as Int
         }).toUInt()
@@ -556,7 +525,7 @@ internal object NativeMMKV {
         checked("setUInt") {
             it.setUInt.invoke(
                 mmkv,
-                allocateFrom(key),
+                allocateKey(key),
                 value.toInt(),
             ) as Boolean
         }
@@ -566,7 +535,7 @@ internal object NativeMMKV {
         (checked("getULong") {
             it.getULong.invoke(
                 mmkv,
-                allocateFrom(key),
+                allocateKey(key),
                 default.toLong(),
             ) as Long
         }).toULong()
@@ -576,7 +545,7 @@ internal object NativeMMKV {
         checked("setULong") {
             it.setULong.invoke(
                 mmkv,
-                allocateFrom(key),
+                allocateKey(key),
                 value.toLong(),
             ) as Boolean
         }
@@ -589,14 +558,14 @@ internal object NativeMMKV {
     ): Set<String>? {
         val pointer = useArena {
             checked("getStringSet") {
-                it.getStringSet.invoke(mmkv, allocateFrom(key)) as MemorySegment
+                it.getStringSet.invoke(mmkv, allocateKey(key)) as MemorySegment
             }
         }
         return readOwnedStringList(pointer)?.toSet() ?: default
     }
 
     fun setStringSet(mmkv: MemorySegment, key: String, value: Set<String>?): Boolean = useArena {
-        val keyPointer = allocateFrom(key)
+        val keyPointer = allocateKey(key)
         if (value == null) {
             return@useArena checked("setStringSet") {
                 it.setStringSet.invoke(
@@ -626,7 +595,7 @@ internal object NativeMMKV {
     fun removeValueForKey(mmkv: MemorySegment, key: String) {
         useArena {
             checked("mmkv_removeValueForKey") {
-                it.removeValueForKey.invoke(mmkv, allocateFrom(key))
+                it.removeValueForKey.invoke(mmkv, allocateKey(key))
             }
         }
     }
@@ -638,7 +607,7 @@ internal object NativeMMKV {
         useArena {
             val keyPointers = allocate(ADDRESS.byteSize() * keys.size.toLong())
             keys.forEachIndexed { index, key ->
-                keyPointers.setAtIndex(ADDRESS, index.toLong(), allocateFrom(key))
+                keyPointers.setAtIndex(ADDRESS, index.toLong(), allocateKey(key))
             }
             checked("mmkv_removeValuesForKeys") {
                 it.removeValuesForKeys.invoke(
@@ -681,7 +650,7 @@ internal object NativeMMKV {
 
     fun containsKey(mmkv: MemorySegment, key: String): Boolean = useArena {
         checked("mmkv_containsKey") {
-            it.containsKey.invoke(mmkv, allocateFrom(key)) as Boolean
+            it.containsKey.invoke(mmkv, allocateKey(key)) as Boolean
         }
     }
 
@@ -815,6 +784,11 @@ internal object NativeMMKV {
 
     private fun runtime(): NativeRuntime = activeRuntime
         ?: error("MMKV is not initialized. Call initialize(rootDir) before using it.")
+}
+
+private fun Arena.allocateKey(key: String): MemorySegment {
+    require('\u0000' !in key) { "MMKV keys must not contain NUL characters" }
+    return allocateFrom(key)
 }
 
 private fun MemorySegment.isNullPointer(): Boolean = address() == 0L

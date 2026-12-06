@@ -124,6 +124,10 @@ val kv = defaultMMKV()
 The default loader verifies the bundled library SHA-256 and extracts it under a
 cross-process lock to a content-addressed path in `~/.cache/mmkv-kotlin`.
 
+The Linux artifact bundles x86-64 and aarch64 libraries and selects one by
+`os.arch`. It runs on Ubuntu 22.04, Debian 12 or newer distributions (glibc
+2.35 and GCC 12's libstdc++ or newer).
+
 ### Initialization and Configure Root Path
 
 You can initialize MMKV when your app or the process initialization. [MMKV-Android](https://github.com/Tencent/MMKV/tree/master/Android/MMKV) initialization API depends on [Context](https://developer.android.com/reference/android/content/Context). So, Android's initialization API is different with iOS.

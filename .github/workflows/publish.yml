@@ -79,9 +79,62 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
 
+  # The Linux artifact carries x86-64 and aarch64 libraries. Linux has no
+  # universal binary, so aarch64 is built here and packed by the x86-64 job.
+  build-linux-arm64:
+    name: Build Linux arm64 native library
+    needs: prepare
+    # Same Ubuntu release as the x86-64 build: one glibc / libstdc++ floor.
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Set up JDK 22
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 22
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install native build dependencies
+        run: >-
+          sudo apt-get update &&
+          sudo apt-get install -y --no-install-recommends build-essential cmake zlib1g-dev
+
+      - name: Build Linux arm64 native library
+        run: >-
+          ./gradlew
+          :jvm:linux:stageNativeLibraries
+          -Pmmkv.linux.architectures=aarch64
+          --stacktrace
+          --no-daemon
+
+      - name: Check Linux arm64 native library compatibility
+        run: >-
+          bash .github/scripts/check-linux-native-abi.sh
+          jvm/linux/build/native-resources/linux-aarch64/libmmkvc.so
+
+      - name: Upload Linux arm64 native library
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-aarch64-native
+          path: jvm/linux/build/native-resources/linux-aarch64/libmmkvc.so
+          if-no-files-found: error
+          retention-days: 1
+
   publish-desktop-native:
     name: Publish desktop Native library (${{ matrix.platform }})
-    needs: prepare
+    needs: [prepare, build-linux-arm64]
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -93,14 +146,19 @@ jobs:
             runner: ubuntu-22.04
             project: ':jvm:linux'
             gradle: './gradlew'
+            gradle-args: >-
+              -Pmmkv.linux.prebuiltDir=build/linux-prebuilt
+              -Pmmkv.linux.architectures=x86_64,aarch64
           - platform: macOS
             runner: macos-26
             project: ':jvm:macos'
             gradle: './gradlew'
+            gradle-args: ''
           - platform: Windows
             runner: windows-2025
             project: ':jvm:windows'
             gradle: '.\gradlew.bat'
+            gradle-args: ''
 
     runs-on: ${{ matrix.runner }}
 
@@ -126,11 +184,31 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Install native build dependencies
+        if: matrix.platform == 'Linux'
+        run: >-
+          sudo apt-get update &&
+          sudo apt-get install -y --no-install-recommends build-essential cmake zlib1g-dev
+
+      - name: Download Linux arm64 native library
+        if: matrix.platform == 'Linux'
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-aarch64-native
+          path: build/linux-prebuilt/linux-aarch64
+
+      - name: Build and check Linux native libraries
+        if: matrix.platform == 'Linux'
+        run: |
+          ./gradlew :jvm:linux:stageNativeLibraries ${{ matrix.gradle-args }} --stacktrace --no-daemon
+          bash .github/scripts/check-linux-native-abi.sh jvm/linux/build/native-resources/linux-*/libmmkvc.so
+
       - name: Build and publish desktop Native library
         run: >-
           ${{ matrix.gradle }}
           ${{ matrix.project }}:publishAndReleaseToMavenCentral
           "-Pversion=${{ needs.prepare.outputs.version }}"
+          ${{ matrix.gradle-args }}
           --stacktrace
           --no-daemon
         env:

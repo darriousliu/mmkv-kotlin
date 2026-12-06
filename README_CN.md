@@ -120,6 +120,10 @@ val kv = defaultMMKV()
 默认 loader 会校验动态库 SHA-256，并通过跨进程文件锁将其发布到
 `~/.cache/mmkv-kotlin` 下的内容寻址路径。
 
+Linux 产物同时包含 x86-64 和 aarch64 动态库，运行时按 `os.arch` 选择。
+支持 Ubuntu 22.04、Debian 12 及更新的发行版（glibc 2.35 及以上，
+GCC 12 及以上的 libstdc++）。
+
 ### 初始化与配置根目录
 
 可在 App 或进程启动时初始化 MMKV。由于 [MMKV-Android](https://github.com/Tencent/MMKV/tree/master/Android/MMKV) 的初始化 API 依赖 [Context](https://developer.android.com/reference/android/content/Context)，因此 Android 与 iOS 平台初始化 API 有所不同。

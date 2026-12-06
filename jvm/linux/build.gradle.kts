@@ -19,7 +19,26 @@ kotlin {
 val isLinux = System.getProperty("os.name").startsWith("Linux")
 val nativeBuildDirectory = layout.buildDirectory.dir("native")
 val nativeLibrary = nativeBuildDirectory.map { it.file("libmmkvc.so") }
-val nativeHash = nativeBuildDirectory.map { it.file("build-linux.hash") }
+
+// Linux has no universal binary format, so the artifact carries one resource directory per
+// architecture: linux-<arch>/libmmkvc.so and linux-<arch>/build-linux.hash. The ELF machine
+// numbers guard against a library staged under the wrong architecture.
+val elfMachines = mapOf("x86_64" to 62, "aarch64" to 183)
+val hostArchitecture = when (System.getProperty("os.arch").lowercase()) {
+    "amd64", "x86_64" -> "x86_64"
+    "aarch64", "arm64" -> "aarch64"
+    else -> null
+}
+
+// Libraries built on other machines, laid out as linux-<arch>/libmmkvc.so. The release
+// workflow builds aarch64 on an arm64 runner and hands it to the x86-64 publish job.
+val prebuiltDirectory = providers.gradleProperty("mmkv.linux.prebuiltDir").orNull
+    ?.let { rootDir.resolve(it) }
+
+// Architectures the artifact must contain, e.g. "x86_64,aarch64" when publishing.
+val requiredArchitectures = providers.gradleProperty("mmkv.linux.architectures")
+    .map { value -> value.split(',').map(String::trim).filter(String::isNotEmpty) }
+    .orElse(emptyList())
 
 val configureNative = tasks.register<Exec>("configureNative") {
     onlyIf {
@@ -44,21 +63,73 @@ val buildNative = tasks.register<Exec>("buildNative") {
     )
 }
 
-val processBuild = tasks.register("processBuild") {
+val nativeResources = layout.buildDirectory.dir("native-resources")
+
+val stageNativeLibraries = tasks.register<Sync>("stageNativeLibraries") {
     onlyIf { isLinux }
     dependsOn(buildNative)
+    into(nativeResources)
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    inputs.property("hostArchitecture", hostArchitecture ?: "unsupported")
+    inputs.property("requiredArchitectures", requiredArchitectures)
+
+    val host = hostArchitecture
+    val prebuilt = prebuiltDirectory
+    if (host != null) {
+        from(nativeLibrary) {
+            into("linux-$host")
+        }
+    }
+    if (prebuilt != null) {
+        from(prebuilt) {
+            include(elfMachines.keys.map { "linux-$it/libmmkvc.so" })
+        }
+    }
+
+    doFirst {
+        checkNotNull(host) {
+            "Unsupported Linux architecture: ${System.getProperty("os.arch")} " +
+                "(supported: ${elfMachines.keys.joinToString()})"
+        }
+        if (prebuilt != null) {
+            check(prebuilt.isDirectory) {
+                "mmkv.linux.prebuiltDir does not exist: $prebuilt"
+            }
+            check(!prebuilt.resolve("linux-$host/libmmkvc.so").exists()) {
+                "mmkv.linux.prebuiltDir must not contain the host architecture ($host), " +
+                    "which is built here: $prebuilt"
+            }
+        }
+    }
+
     doLast {
-        nativeHash.get().asFile.writeText(
-            nativeLibrary.get().asFile.sha256() + System.lineSeparator()
-        )
+        val outputDirectory = nativeResources.get().asFile
+        val staged = elfMachines.keys.filter {
+            outputDirectory.resolve("linux-$it/libmmkvc.so").isFile
+        }
+        staged.forEach { architecture ->
+            val library = outputDirectory.resolve("linux-$architecture/libmmkvc.so")
+            val expectedMachine = elfMachines.getValue(architecture)
+            val machine = library.elfMachine()
+            check(machine == expectedMachine) {
+                "$library has ELF machine $machine, expected $expectedMachine for $architecture"
+            }
+            library.resolveSibling("build-linux.hash").writeText(
+                library.sha256() + System.lineSeparator()
+            )
+        }
+        val missing = requiredArchitectures.get() - staged.toSet()
+        check(missing.isEmpty()) {
+            "Linux native libraries missing for: ${missing.joinToString()} " +
+                "(staged: ${staged.joinToString().ifEmpty { "none" }})"
+        }
+        logger.lifecycle("Staged Linux native libraries: ${staged.joinToString()}")
     }
 }
 
 tasks.named<ProcessResources>("processResources") {
     if (isLinux) {
-        dependsOn(processBuild)
-        from(nativeLibrary)
-        from(nativeHash)
+        from(stageNativeLibraries)
     }
 }
 
@@ -81,6 +152,22 @@ fun File.sha256(): String {
         }
     }
     return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+fun File.elfMachine(): Int {
+    val header = inputStream().use { it.readNBytes(20) }
+    check(
+        header.size == 20 &&
+            header[0] == 0x7f.toByte() &&
+            header[1] == 'E'.code.toByte() &&
+            header[2] == 'L'.code.toByte() &&
+            header[3] == 'F'.code.toByte()
+    ) { "$this is not an ELF file" }
+    // EI_CLASS = ELFCLASS64, EI_DATA = ELFDATA2LSB
+    check(header[4] == 2.toByte() && header[5] == 1.toByte()) {
+        "$this is not a 64-bit little-endian ELF file"
+    }
+    return (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
 }
 
 mavenPublishing {

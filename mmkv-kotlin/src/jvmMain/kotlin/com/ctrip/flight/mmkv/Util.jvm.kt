@@ -50,6 +50,28 @@ internal enum class JvmTarget {
     LINUX;
 }
 
+/**
+ * Returns the resource directory of the bundled native library, without slashes.
+ *
+ * macOS ships one universal binary and Windows one x86-64 binary at the resource root. Linux
+ * has no universal binary format, so its artifact carries one directory per architecture.
+ */
+internal fun nativeResourceDirectory(
+    target: JvmTarget = jvmTarget,
+    osArch: String = System.getProperty("os.arch"),
+): String = when (target) {
+    JvmTarget.MACOS, JvmTarget.WINDOWS -> ""
+    JvmTarget.LINUX -> "linux-${linuxArchitecture(osArch)}"
+}
+
+private fun linuxArchitecture(osArch: String): String = when (osArch.lowercase()) {
+    "amd64", "x86_64" -> "x86_64"
+    "aarch64", "arm64" -> "aarch64"
+    else -> throw UnsupportedOperationException(
+        "Unsupported Linux architecture: $osArch (supported: x86_64, aarch64)"
+    )
+}
+
 internal fun File.sha256(): String {
     val buffer = ByteArray(8192)
     val digest = MessageDigest.getInstance("SHA-256")

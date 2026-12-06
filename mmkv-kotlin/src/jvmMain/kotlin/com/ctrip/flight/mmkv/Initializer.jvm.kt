@@ -177,18 +177,29 @@ private fun publishAtomically(target: Path, bytes: ByteArray, expectedSha256: St
 }
 
 private fun loadBundledLibraryBytes(name: String, extension: String): ByteArray {
-    val resourcePath = "/$name.$extension"
+    val resourcePath = nativeResourcePath("$name.$extension")
     val stream = MMKV_KMP::class.java.getResourceAsStream(resourcePath)
-        ?: error("Bundled native library $resourcePath not found")
+        ?: error(missingResourceMessage("Bundled native library", resourcePath))
     return stream.use { it.readAllBytes() }
 }
 
 private fun loadBundledLibraryHash(): String {
-    val hashResourcePath = "/build-${jvmTarget.name.lowercase()}.hash"
+    val hashResourcePath = nativeResourcePath("build-${jvmTarget.name.lowercase()}.hash")
     val stream = MMKV_KMP::class.java.getResourceAsStream(hashResourcePath)
-        ?: error("Bundled native hash file $hashResourcePath not found")
+        ?: error(missingResourceMessage("Bundled native hash file", hashResourcePath))
     return stream.use { it.readAllBytes().decodeToString().trim().lowercase() }
 }
+
+private fun nativeResourcePath(fileName: String): String {
+    val directory = nativeResourceDirectory()
+    return if (directory.isEmpty()) "/$fileName" else "/$directory/$fileName"
+}
+
+private fun missingResourceMessage(kind: String, resourcePath: String): String =
+    "$kind $resourcePath not found " +
+        "(os='${System.getProperty("os.name")}', arch='${System.getProperty("os.arch")}'). " +
+        "Add the mmkv-kotlin-nativelib artifact for this platform, " +
+        "using the same version as mmkv-kotlin."
 
 private fun Path.hasExpectedHash(expectedSha256: String): Boolean =
     Files.isRegularFile(this) &&

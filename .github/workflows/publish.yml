@@ -87,8 +87,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Build on 22.04 so libmmkvc.so needs no newer libstdc++ than
+          # GCC 12 provides (GLIBCXX_3.4.30): Ubuntu 22.04 and Debian 12.
           - platform: Linux
-            runner: ubuntu-24.04
+            runner: ubuntu-22.04
             project: ':jvm:linux'
             gradle: './gradlew'
           - platform: macOS

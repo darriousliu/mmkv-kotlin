@@ -12,11 +12,11 @@ MMKV-Kotlin is a porting of [MMKV](https://github.com/Tencent/MMKV) to Kotlin Mu
 
 ```kotlin
 dependencies {     
-    implementation("io.github.darriousliu:mmkv-kotlin:1.5.2")
+    implementation("io.github.darriousliu:mmkv-kotlin:1.5.3")
 }
 ```
 
-This checkout builds MMKV-Kotlin 1.5.2 with Kotlin 2.4.21, Android Gradle Plugin
+This checkout builds MMKV-Kotlin 1.5.3 with Kotlin 2.4.21, Android Gradle Plugin
 9.5.2, and MMKV 2.4.3. Its minimum Apple deployment targets are iOS 15 and macOS 12.
 
 Android depends on the official `com.tencent:mmkv:2.4.3` by default. To include
@@ -31,7 +31,7 @@ cd MMKV/Android/MMKV
 
 The version override selects `2.4.3` for this publication. The custom build
 defaults to `2.4.3-32-support`. To use the local AAR and a locally published
-MMKV-Kotlin 1.5.2, place `mavenLocal()` before remote repositories in the
+MMKV-Kotlin 1.5.3, place `mavenLocal()` before remote repositories in the
 consuming project's `dependencyResolutionManagement.repositories`.
 
 **Kotlin Multiplatform for iOS/macOS applications:**
@@ -43,7 +43,7 @@ consumed by an Xcode project. You need to install [MMKV](https://github.com/Tenc
 
 ```kotlin
 dependencies {     
-    implementation("io.github.darriousliu:mmkv-kotlin-android:1.5.2")
+    implementation("io.github.darriousliu:mmkv-kotlin-android:1.5.3")
 }
 ```
 
@@ -52,10 +52,10 @@ dependencies {
 ```kotlin
 dependencies { 
     // Intel Chip
-    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.5.2")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.5.3")
     
     // Apple Silicon
-    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.5.2")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.5.3")
 }
 ```
 If your project builds a macOS executable or directly supplies a framework to an iOS app, add the MMKV pod. If you also need to pass MMKV and MMKVCore to the linker, this macOS example uses the default Debug CocoaPods build:
@@ -101,13 +101,13 @@ kotlin {
     jvm()
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.darriousliu:mmkv-kotlin:1.5.2")
+            implementation("io.github.darriousliu:mmkv-kotlin:1.5.3")
         }
         jvmMain.dependencies {
             // Select exactly one for the host that will run the application.
-            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.5.2")
-            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.5.2")
-            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.5.2")
+            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.5.3")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.5.3")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.5.3")
         }
     }
 }

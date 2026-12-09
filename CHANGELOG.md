@@ -2,6 +2,16 @@
 
 - Date format: YYYY-MM-dd
 
+## v1.5.3 / 2026-12-09
+
+* Built the Linux JVM native library on Ubuntu 22.04 so it no longer requires
+  GCC 13's `GLIBCXX_3.4.31`, restoring compatibility with Ubuntu 22.04 and
+  Debian 12 (`glibc >= 2.35`, `GLIBCXX <= 3.4.30`)
+* Added Linux `aarch64` native library support alongside `x86_64`, staged under
+  `linux-<arch>/` and selected by `os.arch` at runtime
+* Added a release ABI check verifying Linux shared library `GLIBC` and
+  `GLIBCXX` requirements before publishing
+
 ## v1.5.2 / 2026-11-21
 
 * Updated MMKV to 2.4.3, Kotlin to 2.4.21, Android Gradle Plugin to 9.5.2,

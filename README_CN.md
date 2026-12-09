@@ -10,12 +10,12 @@ MMKV-Kotlin 是对 [MMKV](https://github.com/Tencent/MMKV) 到 Kotlin Multiplatf
 
 ```kotlin
 dependencies { 
-    implementation("io.github.darriousliu:mmkv-kotlin:1.5.2")
+    implementation("io.github.darriousliu:mmkv-kotlin:1.5.3")
 }
 ```
 
 当前源码使用 Kotlin 2.4.21、Android Gradle Plugin 9.5.2 和 MMKV 2.4.3 构建
-MMKV-Kotlin 1.5.2。Apple 平台最低支持 iOS 15 和 macOS 12。
+MMKV-Kotlin 1.5.3。Apple 平台最低支持 iOS 15 和 macOS 12。
 
 Android 默认依赖官方的 `com.tencent:mmkv:2.4.3`。若要同时支持 `armeabi-v7a`、
 `x86`、`arm64-v8a` 和 `x86_64`，请先确认本地 MMKV 子模块已应用四 ABI 构建修改，
@@ -27,7 +27,7 @@ cd MMKV/Android/MMKV
 ```
 
 定制构建的默认发布版本为 `2.4.3-32-support`，上述参数将本次发布的版本指定为
-`2.4.3`。使用此 AAR 和本地发布的 MMKV-Kotlin 1.5.2 时，请在使用方工程的
+`2.4.3`。使用此 AAR 和本地发布的 MMKV-Kotlin 1.5.3 时，请在使用方工程的
 `dependencyResolutionManagement.repositories` 中把 `mavenLocal()` 放在远程仓库之前。
 
 **支持 iOS/macOS 的 Kotlin Multiplatform:**
@@ -39,7 +39,7 @@ cd MMKV/Android/MMKV
 
 ```kotlin
 dependencies { 
-    implementation("io.github.darriousliu:mmkv-kotlin-android:1.5.2")
+    implementation("io.github.darriousliu:mmkv-kotlin-android:1.5.3")
 }
 ```
 
@@ -48,10 +48,10 @@ dependencies {
 ```kotlin
 dependencies { 
     // Intel 芯片
-    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.5.2")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.5.3")
     
     // Apple Silicon
-    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.5.2")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.5.3")
 }
 ```
 如果工程生成 macOS 可执行文件，或直接向 iOS 应用提供 framework，请添加 MMKV pod。若还需要为 MMKV 和 MMKVCore 配置链接参数，可参考下面使用 CocoaPods 默认 Debug 构建目录的 macOS 示例。
@@ -97,13 +97,13 @@ kotlin {
     jvm()
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.darriousliu:mmkv-kotlin:1.5.2")
+            implementation("io.github.darriousliu:mmkv-kotlin:1.5.3")
         }
         jvmMain.dependencies {
             // 按实际运行平台只选择一个。
-            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.5.2")
-            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.5.2")
-            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.5.2")
+            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.5.3")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.5.3")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.5.3")
         }
     }
 }

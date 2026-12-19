@@ -20,7 +20,9 @@ import kotlin.random.Random
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -219,6 +221,33 @@ class MMKVKotlinTest {
         assertEquals("v2.5.0", version())
     }
 
+    fun testExpireDurationConstants() {
+        assertEquals(0u, MMKVExpireDuration.NEVER)
+        assertEquals(60u, MMKVExpireDuration.IN_MINUTE)
+        assertEquals(3600u, MMKVExpireDuration.IN_HOUR)
+        assertEquals(86400u, MMKVExpireDuration.IN_DAY)
+        assertEquals(2592000u, MMKVExpireDuration.IN_MONTH)
+        assertEquals(31536000u, MMKVExpireDuration.IN_YEAR)
+    }
+
+    fun testDefaultMMKVWithConfig() {
+        assertFailsWith<IllegalArgumentException> {
+            MMKVConfig(expectedCapacity = -1L)
+        }
+
+        val key = "default-config-${Random.nextInt(1, Int.MAX_VALUE)}"
+        defaultMMKV(MMKVConfig()).withOpen {
+            try {
+                assertFalse(isReadOnly)
+                assertEquals("mmkv.default", mmapID())
+                assertTrue(set(key, "ok"))
+                assertEquals("ok", getString(key))
+            } finally {
+                removeValueForKey(key)
+            }
+        }
+    }
+
     fun testExpireTimeAndAutoKeyExpire() {
         val id = "expire-time-${Random.nextInt(1, Int.MAX_VALUE)}"
         mmkvWithID(id).withOpen {
@@ -227,10 +256,16 @@ class MMKVKotlinTest {
                 assertEquals(0u, getExpireTimeForKey("disabled"))
                 assertEquals(0u, getExpireTimeForKey(KEY_NOT_EXIST))
 
+                // Default parameter uses MMKVExpireDuration.NEVER (per-key expiration only).
+                assertTrue(enableAutoKeyExpire())
+                assertTrue(set("per-key-default", "v"))
+                assertEquals(0u, getExpireTimeForKey("per-key-default"))
+
                 assertTrue(enableAutoKeyExpire(MMKVExpireDuration.IN_MINUTE))
                 assertEquals(0u, getExpireTimeForKey(KEY_NOT_EXIST))
 
                 assertTrue(set("never", true, MMKVExpireDuration.NEVER))
+                assertTrue(getBoolean("never"))
                 assertEquals(0u, getExpireTimeForKey("never"))
 
                 assertTrue(set("default", "hello"))
@@ -240,21 +275,65 @@ class MMKVKotlinTest {
                 assertEquals(defaultExpire, getExpireTimeForKey("default"))
 
                 assertTrue(set("unsigned-max", 42, UInt.MAX_VALUE))
+                assertEquals(42, getInt("unsigned-max"))
                 assertEquals(UInt.MAX_VALUE, getExpireTimeForKey("unsigned-max"))
 
+                // Verify every typed per-key expiration overload persists both value and expiry.
                 assertTrue(set("str-exp", "Hello\u0000世界", MMKVExpireDuration.IN_HOUR))
                 assertEquals("Hello\u0000世界", getString("str-exp"))
                 assertTrue(getExpireTimeForKey("str-exp") > 0u)
 
-                assertTrue(set("long-exp", 99L, MMKVExpireDuration.IN_HOUR))
-                assertTrue(set("float-exp", 1.5f, MMKVExpireDuration.IN_HOUR))
-                assertTrue(set("double-exp", 2.5, MMKVExpireDuration.IN_HOUR))
-                assertTrue(set("bytes-exp", byteArrayOf(1, 2, 3), MMKVExpireDuration.IN_HOUR))
-                assertTrue(set("uint-exp", 7u, MMKVExpireDuration.IN_HOUR))
-                assertTrue(set("ulong-exp", 8uL, MMKVExpireDuration.IN_HOUR))
-                assertTrue(set("set-exp", setOf("a", "b"), MMKVExpireDuration.IN_HOUR))
+                assertTrue(set("bool-exp", false, MMKVExpireDuration.IN_HOUR))
+                assertFalse(getBoolean("bool-exp", true))
+                assertTrue(getExpireTimeForKey("bool-exp") > 0u)
 
-                assertTrue(allNonExpiredKeys().containsAll(listOf("never", "default", "unsigned-max", "str-exp")))
+                assertTrue(set("int-exp", Int.MIN_VALUE, MMKVExpireDuration.IN_HOUR))
+                assertEquals(Int.MIN_VALUE, getInt("int-exp"))
+                assertTrue(getExpireTimeForKey("int-exp") > 0u)
+
+                assertTrue(set("long-exp", Long.MIN_VALUE, MMKVExpireDuration.IN_HOUR))
+                assertEquals(Long.MIN_VALUE, getLong("long-exp"))
+                assertTrue(getExpireTimeForKey("long-exp") > 0u)
+
+                assertTrue(set("float-exp", -3.14f, MMKVExpireDuration.IN_HOUR))
+                assertEquals(-3.14f, getFloat("float-exp"))
+                assertTrue(getExpireTimeForKey("float-exp") > 0u)
+
+                assertTrue(set("double-exp", -2.71828, MMKVExpireDuration.IN_HOUR))
+                assertEquals(-2.71828, getDouble("double-exp"))
+                assertTrue(getExpireTimeForKey("double-exp") > 0u)
+
+                val sampleBytes = byteArrayOf(1, 0, 2, 3)
+                assertTrue(set("bytes-exp", sampleBytes, MMKVExpireDuration.IN_HOUR))
+                assertContentEquals(sampleBytes, getByteArray("bytes-exp"))
+                assertTrue(getExpireTimeForKey("bytes-exp") > 0u)
+
+                assertTrue(set("uint-exp", UInt.MAX_VALUE, MMKVExpireDuration.IN_HOUR))
+                assertEquals(UInt.MAX_VALUE, getUInt("uint-exp"))
+                assertTrue(getExpireTimeForKey("uint-exp") > 0u)
+
+                assertTrue(set("ulong-exp", ULong.MAX_VALUE, MMKVExpireDuration.IN_HOUR))
+                assertEquals(ULong.MAX_VALUE, getULong("ulong-exp"))
+                assertTrue(getExpireTimeForKey("ulong-exp") > 0u)
+
+                assertTrue(set("set-exp", setOf("a", "b"), MMKVExpireDuration.IN_HOUR))
+                assertEquals(setOf("a", "b"), getStringSet("set-exp"))
+                assertTrue(getExpireTimeForKey("set-exp") > 0u)
+
+                assertTrue(set("empty-set-exp", emptySet(), MMKVExpireDuration.IN_HOUR))
+                assertEquals(emptySet(), getStringSet("empty-set-exp", setOf("fallback")))
+                assertTrue(getExpireTimeForKey("empty-set-exp") > 0u)
+
+                // Passing null removes the string-set entry even with an expiration duration.
+                assertTrue(set("set-exp", null as Set<String>?, MMKVExpireDuration.IN_HOUR))
+                assertNull(getStringSet("set-exp"))
+                assertEquals(0u, getExpireTimeForKey("set-exp"))
+
+                assertTrue(
+                    allNonExpiredKeys().containsAll(
+                        listOf("never", "default", "unsigned-max", "str-exp", "bytes-exp", "empty-set-exp"),
+                    ),
+                )
                 assertEquals(allNonExpiredKeys().size.toLong(), countNonExpiredKeys())
 
                 assertTrue(set("default", "hello", MMKVExpireDuration.NEVER))
@@ -268,6 +347,89 @@ class MMKVKotlinTest {
             } finally {
                 clearAll()
             }
+        }
+    }
+
+    fun testConfigOptionsMatrix() {
+        // 1. expectedCapacity & enableCompareBeforeSet (identical writes do not grow actualSize).
+        val compareId = "config-compare-${Random.nextInt(1, Int.MAX_VALUE)}"
+        mmkvWithID(
+            compareId,
+            MMKVConfig(
+                expectedCapacity = 65536L,
+                enableCompareBeforeSet = true,
+                recover = MMKVRecoverStrategic.OnErrorRecover,
+            ),
+        ).withOpen {
+            try {
+                assertTrue(totalSize >= 65536L)
+                assertTrue(set("same", "payload-value"))
+                val sizeAfterFirstWrite = actualSize
+                repeat(10) {
+                    assertTrue(set("same", "payload-value"))
+                }
+                assertEquals(sizeAfterFirstWrite, actualSize)
+                assertEquals("payload-value", getString("same"))
+            } finally {
+                clearAll()
+            }
+        }
+
+        // 2. enableKeyExpire: true -> null (preserve) -> false (explicitly disable).
+        val expireConfigId = "config-expire-toggle-${Random.nextInt(1, Int.MAX_VALUE)}"
+        mmkvWithID(
+            expireConfigId,
+            MMKVConfig(
+                enableKeyExpire = true,
+                expiredInSeconds = MMKVExpireDuration.IN_HOUR,
+                recover = MMKVRecoverStrategic.OnErrorDiscard,
+            ),
+        ).withOpen {
+            assertTrue(set("k", "v"))
+            assertTrue(getExpireTimeForKey("k") > 0u)
+            sync()
+        }
+        mmkvWithID(expireConfigId, MMKVConfig(enableKeyExpire = null)).withOpen {
+            assertTrue(getExpireTimeForKey("k") > 0u)
+        }
+        mmkvWithID(expireConfigId, MMKVConfig(enableKeyExpire = false)).withOpen {
+            try {
+                assertEquals(0u, getExpireTimeForKey("k"))
+                assertEquals("v", getString("k"))
+            } finally {
+                clearAll()
+            }
+        }
+
+        // 3. Empty cryptKey behaves identically to unencrypted across all platforms.
+        val emptyCryptId = "config-empty-crypt-${Random.nextInt(1, Int.MAX_VALUE)}"
+        mmkvWithID(emptyCryptId, MMKVConfig(cryptKey = "")).withOpen {
+            assertTrue(set("plain", "visible"))
+            sync()
+        }
+        mmkvWithID(emptyCryptId).withOpen {
+            try {
+                assertEquals("visible", getString("plain"))
+            } finally {
+                clearAll()
+            }
+        }
+
+        // 4. Multi-process store reopened with readOnly = true.
+        val mpReadOnlyId = "config-mp-ro-${Random.nextInt(1, Int.MAX_VALUE)}"
+        mmkvWithID(mpReadOnlyId, MMKVConfig(mode = MMKVMode.MULTI_PROCESS)).withOpen {
+            assertFalse(isReadOnly)
+            assertTrue(set("shared", "initial"))
+            sync()
+        }
+        mmkvWithID(mpReadOnlyId, MMKVConfig(mode = MMKVMode.MULTI_PROCESS, readOnly = true)).withOpen {
+            assertTrue(isReadOnly)
+            assertEquals("initial", getString("shared"))
+            assertFalse(set("shared", "blocked"))
+            assertEquals("initial", getString("shared"))
+        }
+        mmkvWithID(mpReadOnlyId, MMKVConfig(mode = MMKVMode.MULTI_PROCESS)).withOpen {
+            clearAll()
         }
     }
 
@@ -311,7 +473,7 @@ class MMKVKotlinTest {
 
     fun testReadOnlyStoreRefusesWrites() {
         val id = "readonly-${Random.nextInt(1, Int.MAX_VALUE)}"
-        mmkvWithID(id).withOpen {
+        mmkvWithID(id, MMKVConfig(enableKeyExpire = true, expiredInSeconds = MMKVExpireDuration.IN_HOUR)).withOpen {
             assertFalse(isReadOnly)
             assertTrue(set("persisted", "original"))
             assertTrue(set("setKey", setOf("a", "b")))
@@ -321,12 +483,28 @@ class MMKVKotlinTest {
         mmkvWithID(id, MMKVConfig(mode = MMKVMode.READ_ONLY)).withOpen {
             assertTrue(isReadOnly)
             assertEquals("original", getString("persisted"))
+            val originalExpire = getExpireTimeForKey("persisted")
+            assertTrue(originalExpire > 0u)
+
             assertFalse(set("persisted", "mutated"))
-            assertFalse(set("newKey", 123))
+            assertFalse(set("persisted", "mutated", MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("newBool", true, MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("newInt", 123))
+            assertFalse(set("newInt", 123, MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("newLong", 123L, MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("newFloat", 1.5f, MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("newDouble", 2.5, MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("newBytes", byteArrayOf(1), MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("newUInt", 1u, MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("newULong", 1uL, MMKVExpireDuration.IN_MINUTE))
             assertFalse(set("setKey", null as Set<String>?))
+            assertFalse(set("setKey", null as Set<String>?, MMKVExpireDuration.IN_MINUTE))
+            assertFalse(set("setKey", setOf("x"), MMKVExpireDuration.IN_MINUTE))
+
             assertEquals("original", getString("persisted"))
+            assertEquals(originalExpire, getExpireTimeForKey("persisted"))
             assertEquals(setOf("a", "b"), getStringSet("setKey"))
-            assertFalse(containsKey("newKey"))
+            assertFalse(containsKey("newInt"))
         }
 
         mmkvWithID(id, MMKVConfig(readOnly = true)).withOpen {

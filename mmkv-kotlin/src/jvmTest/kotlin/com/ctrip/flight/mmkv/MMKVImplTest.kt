@@ -645,11 +645,61 @@ class MMKVImplTest {
 
         assertFailsWith<IllegalArgumentException> { mmkv[invalidKey] = "changed" }
         assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, "changed", 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, true, 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, 1, 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, 1L, 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, 1f, 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, 1.0, 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, byteArrayOf(1), 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, 1u, 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, 1uL, 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, setOf("a"), 60u) }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, null as Set<String>?, 60u) }
         assertFailsWith<IllegalArgumentException> { mmkv.getString(invalidKey) }
         assertFailsWith<IllegalArgumentException> { mmkv.getExpireTimeForKey(invalidKey) }
         assertFailsWith<IllegalArgumentException> { mmkv.removeValuesForKeys(listOf("other", invalidKey)) }
         assertEquals("original", mmkv.getString(key))
         assertTrue(mmkv.containsKey("other"))
+    }
+
+    @Test
+    fun testConfigCustomAndEmptyRootPath() {
+        val customDir = tempFolder.resolve("config-custom-root-${System.nanoTime()}")
+        val customId = "custom-config-store"
+        val config = MMKVConfig(
+            cryptKey = "custom-root-secret",
+            rootPath = customDir.absolutePath,
+            rotateIVOnFirstWrite = true,
+        )
+
+        mmkvWithID(customId, config).withOpen {
+            assertTrue(set("k", "v1"))
+            sync()
+        }
+
+        val customFiles = customDir.listFiles { _, name -> name.startsWith(customId) }
+        assertNotNull(customFiles)
+        assertTrue(customFiles.isNotEmpty())
+
+        val crcBefore = customDir.resolve("$customId.crc").readBytes()
+        mmkvWithID(customId, config).withOpen {
+            assertEquals("v1", getString("k"))
+            assertTrue(set("k2", "v2"))
+            sync()
+        }
+        val crcAfter = customDir.resolve("$customId.crc").readBytes()
+        assertFalse(crcBefore.contentEquals(crcAfter))
+
+        // Empty rootPath falls back to the default initialized root directory.
+        val emptyRootId = "empty-root-${System.nanoTime()}"
+        mmkvWithID(emptyRootId, MMKVConfig(rootPath = "")).withOpen {
+            try {
+                assertTrue(set("a", "b"))
+                assertEquals("b", getString("a"))
+            } finally {
+                clearAll()
+            }
+        }
     }
 
     @Test
@@ -663,6 +713,9 @@ class MMKVImplTest {
                 assertTrue(set("short", "ephemeral", 1u))
                 assertTrue(set("shortRead", "ephemeral-read", 1u))
                 assertTrue(set("keep", "permanent", MMKVExpireDuration.NEVER))
+                assertTrue(set("emptyBytes", byteArrayOf(), MMKVExpireDuration.IN_HOUR))
+                assertContentEquals(byteArrayOf(), getByteArray("emptyBytes", byteArrayOf(1)))
+                assertTrue(getExpireTimeForKey("emptyBytes") > 0u)
                 val recordedExpire = getExpireTimeForKey("short")
                 val recordedReadExpire = getExpireTimeForKey("shortRead")
                 assertTrue(recordedExpire > 0u)
@@ -680,8 +733,8 @@ class MMKVImplTest {
                 assertEquals(0u, getExpireTimeForKey("shortRead"))
 
                 // Filtering expired keys removes remaining expired entries and updates counts/lists.
-                assertEquals(listOf("keep"), allNonExpiredKeys())
-                assertEquals(1L, countNonExpiredKeys())
+                assertEquals(setOf("keep", "emptyBytes"), allNonExpiredKeys().toSet())
+                assertEquals(2L, countNonExpiredKeys())
                 assertEquals(0u, getExpireTimeForKey("short"))
             } finally {
                 clearAll()

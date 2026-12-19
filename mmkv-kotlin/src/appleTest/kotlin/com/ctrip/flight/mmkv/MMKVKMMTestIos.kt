@@ -19,6 +19,7 @@ package com.ctrip.flight.mmkv
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.*
+import platform.darwin.NSObject
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.test.*
 
@@ -59,7 +60,10 @@ class MMKVKotlinTestIos {
         testStringSet()
         testRemove()
         testVersion()
+        testExpireDurationConstants()
+        testDefaultMMKVWithConfig()
         testExpireTimeAndAutoKeyExpire()
+        testConfigOptionsMatrix()
         testConfigAndRotateIVOnFirstWrite()
         testReadOnlyStoreRefusesWrites()
         testCrcSuffixCollisionRejected()
@@ -98,6 +102,58 @@ class MMKVKotlinTestIos {
         // MMKV 2.5.0 rejects decoding an object incompatible with the requested Objective-C class.
         val mismatched = mmkvImpl.getObject("NSObject", NSString.`class`()!!)
         assertNull(mismatched)
+    }
+
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    @OptIn(BetaInteropApi::class, ExperimentalForeignApi::class)
+    fun testAppleExtensionsWithExpirationAndReadOnly() {
+        val id = "apple-ext-exp-${NSUUID.UUID().UUIDString}"
+        val date = NSDate()
+        val list = listOf("One", "Two")
+
+        mmkvWithID(
+            id,
+            MMKVConfig(enableKeyExpire = true, expiredInSeconds = MMKVExpireDuration.NEVER),
+        ).withOpen {
+            val impl = this as MMKVImpl
+            assertTrue(impl.set("expDate", date, MMKVExpireDuration.IN_HOUR))
+            assertEquals(date.timeIntervalSince1970, impl.getNSDate("expDate")?.timeIntervalSince1970)
+            assertTrue(impl.getExpireTimeForKey("expDate") > 0u)
+
+            assertTrue(impl.set("expObj", list as? NSArray, MMKVExpireDuration.IN_HOUR))
+            assertEquals(list, impl.getObject("expObj", NSArray.`class`()!!) as? List<String>)
+            assertTrue(impl.getExpireTimeForKey("expObj") > 0u)
+
+            assertTrue(impl.set("removableObj", list as? NSArray, MMKVExpireDuration.IN_HOUR))
+            assertTrue(impl.set("removableObj", null as NSObject?, MMKVExpireDuration.IN_HOUR))
+            assertNull(impl.getObject("removableObj", NSArray.`class`()!!))
+            assertEquals(0u, impl.getExpireTimeForKey("removableObj"))
+            sync()
+        }
+
+        // Verify legacy mmkvWithID preserves READ_ONLY even when cryptKey is passed via custom config/overload.
+        mmkvWithID(id, MMKVConfig(mode = MMKVMode.READ_ONLY)).withOpen {
+            val impl = this as MMKVImpl
+            assertTrue(impl.isReadOnly)
+            assertFalse(impl.set("expObj", null as NSObject?))
+            assertFalse(impl.set("expObj", null as NSObject?, MMKVExpireDuration.IN_MINUTE))
+            assertFalse(impl.set("expDate", NSDate(), MMKVExpireDuration.IN_MINUTE))
+            assertEquals(list, impl.getObject("expObj", NSArray.`class`()!!) as? List<String>)
+        }
+
+        // Verify legacy mmkvWithID(mmapId, mode, cryptKey, rootPath) preserves mode alongside cryptKey and rootPath.
+        val customRoot = "${NSTemporaryDirectory()}/mmkv-kotlin-custom-${NSUUID.UUID().UUIDString}"
+        val secretId = "apple-mode-crypt-${NSUUID.UUID().UUIDString}"
+        mmkvWithID(secretId, mode = MMKVMode.SINGLE_PROCESS, cryptKey = "apple-secret", rootPath = customRoot).withOpen {
+            assertTrue(set("k", "v"))
+            sync()
+        }
+        mmkvWithID(secretId, mode = MMKVMode.READ_ONLY, cryptKey = "apple-secret", rootPath = customRoot).withOpen {
+            assertTrue(isReadOnly)
+            assertEquals("v", getString("k"))
+            assertFalse(set("k", "mutated"))
+        }
     }
 
     @Test

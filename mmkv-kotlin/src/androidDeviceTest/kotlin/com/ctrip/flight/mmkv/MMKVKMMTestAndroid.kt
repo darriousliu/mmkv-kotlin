@@ -30,7 +30,10 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -72,7 +75,10 @@ class MMKVKotlinTestAndroid {
         testStringSet()
         testULong()
         testVersion()
+        testExpireDurationConstants()
+        testDefaultMMKVWithConfig()
         testExpireTimeAndAutoKeyExpire()
+        testConfigOptionsMatrix()
         testConfigAndRotateIVOnFirstWrite()
         testReadOnlyStoreRefusesWrites()
         testCrcSuffixCollisionRejected()
@@ -166,6 +172,70 @@ class MMKVKotlinTestAndroid {
         )
         val value2 = androidMMKV.getParcelable(MMKVKotlinTest.KEY_NOT_EXIST, testParcelable1, TestParcelable::class)
         assertEquals(testParcelable1, value2)
+    }
+
+    @Test
+    fun testParcelableWithExpirationAndReadOnly() {
+        val id = "android-parcelable-exp"
+        val item = TestParcelable(id = 7, name = "Alice", height = 168.5f)
+        try {
+            mmkvWithID(
+                id,
+                MMKVConfig(enableKeyExpire = true, expiredInSeconds = MMKVExpireDuration.NEVER),
+            ).withOpen {
+                val impl = this as MMKVImpl
+                assertTrue(impl.set("p", item, MMKVExpireDuration.IN_HOUR))
+                assertEquals(item, impl.getParcelable("p", null, TestParcelable::class))
+                assertTrue(impl.getExpireTimeForKey("p") > 0u)
+
+                assertTrue(impl.set("removable", item, MMKVExpireDuration.IN_HOUR))
+                assertTrue(impl.set("removable", null as Parcelable?, MMKVExpireDuration.IN_HOUR))
+                assertNull(impl.getParcelable("removable", null, TestParcelable::class))
+                assertEquals(0u, impl.getExpireTimeForKey("removable"))
+                sync()
+            }
+
+            mmkvWithID(id, MMKVConfig(mode = MMKVMode.READ_ONLY)).withOpen {
+                val impl = this as MMKVImpl
+                assertTrue(impl.isReadOnly)
+                assertFalse(impl.set("p", null as Parcelable?))
+                assertFalse(impl.set("p", null as Parcelable?, MMKVExpireDuration.IN_MINUTE))
+                assertFalse(impl.set("p", item, MMKVExpireDuration.IN_MINUTE))
+                assertEquals(item, impl.getParcelable("p", null, TestParcelable::class))
+            }
+        } finally {
+            MMKV.removeStorage(id)
+        }
+    }
+
+    @Test
+    fun testConfigCustomRootPath() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val customDir = File(context.cacheDir, "mmkv-config-custom-${System.nanoTime()}")
+        val id = "android-custom-root"
+        val config = MMKVConfig(
+            cryptKey = "android-secret",
+            rootPath = customDir.absolutePath,
+            rotateIVOnFirstWrite = true,
+        )
+        try {
+            mmkvWithID(id, config).withOpen {
+                assertTrue(set("k", "v1"))
+                sync()
+            }
+            mmkvWithID(id, config).withOpen {
+                assertEquals("v1", getString("k"))
+                assertTrue(set("k2", "v2"))
+                sync()
+            }
+            mmkvWithID(id, config).withOpen {
+                assertEquals("v1", getString("k"))
+                assertEquals("v2", getString("k2"))
+            }
+        } finally {
+            MMKV.removeStorage(id, customDir.absolutePath)
+            customDir.deleteRecursively()
+        }
     }
 
     // @Test

@@ -1,6 +1,7 @@
 import org.gradle.api.provider.ListProperty
 import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
 plugins {
     alias(libs.plugins.multiplatform)
@@ -100,6 +101,14 @@ tasks.matching { it.name.startsWith("dumpXcodebuildArgsIphone") }.configureEach 
         javaClass.getMethod("getAdditionalXcodeArgs").invoke(this) as ListProperty<String>
     additionalXcodeArgs.add("OTHER_LDFLAGS=\$(inherited) -framework UIKit")
 }
+
+providers.gradleProperty("mmkv.ios.simulatorDevice").orNull
+    ?.takeIf(String::isNotBlank)
+    ?.let { simulatorDevice ->
+        tasks.withType<KotlinNativeSimulatorTest>().configureEach {
+            device.set(simulatorDevice)
+        }
+    }
 
 mavenPublishing {
     publishToMavenCentral()

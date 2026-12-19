@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "mmkv",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent/MMKV.git",
+      "state" : {
+        "revision" : "1d8877f8d3ea4cd010d42a561319f92a9958ec95",
+        "version" : "2.5.0"
+      }
+    }
+  ],
+  "version" : 2
+}

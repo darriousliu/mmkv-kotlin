@@ -58,6 +58,11 @@ class MMKVKotlinTestIos {
         testULong()
         testStringSet()
         testRemove()
+        testVersion()
+        testExpireTimeAndAutoKeyExpire()
+        testConfigAndRotateIVOnFirstWrite()
+        testReadOnlyStoreRefusesWrites()
+        testCrcSuffixCollisionRejected()
     }
 
     @Test
@@ -89,6 +94,47 @@ class MMKVKotlinTestIos {
 
         val value1 = mmkvImpl.getObject(MMKVKotlinTest.KEY_NOT_EXIST, NSArray.`class`()!!)
         assertEquals(value1, null)
+
+        // MMKV 2.5.0 rejects decoding an object incompatible with the requested Objective-C class.
+        val mismatched = mmkvImpl.getObject("NSObject", NSString.`class`()!!)
+        assertNull(mismatched)
+    }
+
+    @Test
+    fun testExpiredKeysFilteredAndTimestampPreserved() {
+        val id = "apple-expire-filter-${NSUUID.UUID().UUIDString}"
+        mmkvWithID(
+            id,
+            MMKVConfig(enableKeyExpire = true, expiredInSeconds = MMKVExpireDuration.NEVER),
+        ).withOpen {
+            try {
+                assertTrue(set("short", "ephemeral", 1u))
+                assertTrue(set("shortRead", "ephemeral-read", 1u))
+                assertTrue(set("keep", "permanent", MMKVExpireDuration.NEVER))
+                val recordedExpire = getExpireTimeForKey("short")
+                val recordedReadExpire = getExpireTimeForKey("shortRead")
+                assertTrue(recordedExpire > 0u)
+                assertTrue(recordedReadExpire > 0u)
+
+                NSThread.sleepForTimeInterval(2.1)
+
+                // getExpireTimeForKey inspects the stored timestamp without removing an expired entry.
+                assertEquals(recordedExpire, getExpireTimeForKey("short"))
+                assertEquals(recordedExpire, getExpireTimeForKey("short"))
+
+                // Reading an expired entry returns the default value and lazily removes it.
+                assertEquals(recordedReadExpire, getExpireTimeForKey("shortRead"))
+                assertEquals("", getString("shortRead"))
+                assertEquals(0u, getExpireTimeForKey("shortRead"))
+
+                // Filtering expired keys removes remaining expired entries and updates counts/lists.
+                assertEquals(listOf("keep"), allNonExpiredKeys())
+                assertEquals(1L, countNonExpiredKeys())
+                assertEquals(0u, getExpireTimeForKey("short"))
+            } finally {
+                clearAll()
+            }
+        }
     }
 
     @Test

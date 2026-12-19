@@ -17,6 +17,8 @@
 package com.ctrip.flight.mmkv
 
 import com.tencent.mmkv.MMKV
+import com.tencent.mmkv.MMKVConfig as AndroidMMKVConfig
+import com.tencent.mmkv.MMKVRecoverStrategic as AndroidMMKVRecoverStrategic
 
 /**
  * MMKV create function Android actual
@@ -27,6 +29,8 @@ actual fun defaultMMKV(): MMKV_KMP = MMKVImpl(MMKV.defaultMMKV())
 
 actual fun defaultMMKV(cryptKey: String): MMKV_KMP = MMKVImpl(MMKV.defaultMMKV(MMKV.SINGLE_PROCESS_MODE, cryptKey))
 
+actual fun defaultMMKV(config: MMKVConfig): MMKV_KMP = MMKVImpl(MMKV.defaultMMKV(config.toAndroid()))
+
 @JvmOverloads
 actual fun mmkvWithID(
     mmapId: String,
@@ -34,6 +38,30 @@ actual fun mmkvWithID(
     cryptKey: String?,
     rootPath: String?,
 ): MMKV_KMP = MMKVImpl(MMKV.mmkvWithID(mmapId, mode.rawValue, cryptKey, rootPath))
+
+actual fun mmkvWithID(
+    mmapId: String,
+    config: MMKVConfig,
+): MMKV_KMP = MMKVImpl(MMKV.mmkvWithID(mmapId, config.toAndroid()))
+
+private fun MMKVConfig.toAndroid(): AndroidMMKVConfig = AndroidMMKVConfig().also {
+    it.mode = if (readOnly) mode.rawValue or MMKVMode.READ_ONLY.rawValue else mode.rawValue
+    it.aes256 = aes256
+    it.cryptKey = cryptKey?.takeIf(String::isNotEmpty)
+    it.rootPath = rootPath?.takeIf(String::isNotEmpty)
+    it.expectedCapacity = expectedCapacity
+    it.enableKeyExpire = enableKeyExpire
+    it.expiredInSeconds = expiredInSeconds.toInt()
+    it.enableCompareBeforeSet = enableCompareBeforeSet
+    it.recover = recover?.toAndroid()
+    it.itemSizeLimit = itemSizeLimit.toInt()
+    it.rotateIVOnFirstWrite = rotateIVOnFirstWrite
+}
+
+private fun MMKVRecoverStrategic.toAndroid(): AndroidMMKVRecoverStrategic = when (this) {
+    MMKVRecoverStrategic.OnErrorDiscard -> AndroidMMKVRecoverStrategic.OnErrorDiscard
+    MMKVRecoverStrategic.OnErrorRecover -> AndroidMMKVRecoverStrategic.OnErrorRecover
+}
 
 fun mmkvWithAchemaID(
     mmapID: String,

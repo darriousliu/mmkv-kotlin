@@ -2,6 +2,28 @@
 
 - Date format: YYYY-MM-dd
 
+## v1.6.0 / 2026-12-20
+
+* Updated MMKV to 2.5.0 and Android Gradle Plugin to 9.5.3 (Kotlin 2.4.21, Gradle 9.9.2)
+* Migrated Apple targets from CocoaPods to Kotlin Multiplatform's experimental
+  Gradle SwiftPM import (`swiftPMDependencies`, resolving `https://github.com/Tencent/MMKV.git`
+  from `2.5.0`) and removed `MMKV_Kotlin.podspec`
+* Expanded the cross-platform `MMKV_KMP` API for MMKV 2.5.0 capabilities:
+  * Added `MMKVConfig`, `MMKVRecoverStrategic`, `MMKVExpireDuration`, `MMKVMode.READ_ONLY`,
+    `defaultMMKV(config)`, and `mmkvWithID(mmapId, config)` (including `rotateIVOnFirstWrite`,
+    `aes256`, `expectedCapacity`, `enableKeyExpire`, `enableCompareBeforeSet`, `itemSizeLimit`,
+    and `readOnly`)
+  * Added key expiration APIs (`enableAutoKeyExpire`, `disableAutoKeyExpire`,
+    `getExpireTimeForKey`, `allNonExpiredKeys`, `countNonExpiredKeys`, per-key expiring
+    `set(..., expireDurationInSecond)` overloads) and `isReadOnly`
+  * Extended the JVM `mmkvc` C ABI and Java 22 FFM bindings to expose all new configuration,
+    expiration, and read-only operations
+* Standardized read-only `set(key, null)` refusal across Android, Apple, and JVM
+* Added cross-platform and platform-specific tests covering `getExpireTimeForKey`,
+  expiration filtering, `rotateIVOnFirstWrite`, read-only write refusal, `.crc` suffix
+  store ID collision rejection, and Apple `getObject` class compatibility validation
+* Added `AGENTS.md` documenting repository invariants and the upstream MMKV upgrade workflow
+
 ## v1.5.3 / 2026-12-09
 
 * Built the Linux JVM native library on Ubuntu 22.04 so it no longer requires

@@ -18,7 +18,7 @@
 
 package com.ctrip.flight.mmkv
 
-import cocoapods.MMKV.MMKV
+import swiftPMImport.io.github.darriousliu.mmkv.kotlin.MMKV
 import kotlinx.cinterop.ExperimentalForeignApi
 
 /**

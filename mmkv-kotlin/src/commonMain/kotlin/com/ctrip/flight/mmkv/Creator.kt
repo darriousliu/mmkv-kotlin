@@ -25,9 +25,16 @@ expect fun defaultMMKV(): MMKV_KMP
 
 expect fun defaultMMKV(cryptKey: String): MMKV_KMP
 
+expect fun defaultMMKV(config: MMKVConfig): MMKV_KMP
+
 expect fun mmkvWithID(
     mmapId: String,
     mode: MMKVMode = MMKVMode.SINGLE_PROCESS,
     cryptKey: String? = null,
     rootPath: String? = null,
+): MMKV_KMP
+
+expect fun mmkvWithID(
+    mmapId: String,
+    config: MMKVConfig,
 ): MMKV_KMP

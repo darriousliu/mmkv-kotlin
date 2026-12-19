@@ -71,6 +71,11 @@ class MMKVKotlinTestAndroid {
         testUInt()
         testStringSet()
         testULong()
+        testVersion()
+        testExpireTimeAndAutoKeyExpire()
+        testConfigAndRotateIVOnFirstWrite()
+        testReadOnlyStoreRefusesWrites()
+        testCrcSuffixCollisionRejected()
     }
 
     @Test
@@ -78,7 +83,7 @@ class MMKVKotlinTestAndroid {
         val id = "reopen-with-expiration"
         try {
             mmkvWithID(id).withOpen {
-                assertTrue((this as MMKVImpl).platformMMKV.enableAutoKeyExpire(MMKV.ExpireNever))
+                assertTrue(enableAutoKeyExpire(MMKVExpireDuration.NEVER))
                 assertTrue(set("existing", "persisted"))
                 sync()
             }
@@ -86,6 +91,43 @@ class MMKVKotlinTestAndroid {
                 assertTrue(set("new", "ABCD"))
                 assertEquals("ABCD", getString("new"))
                 assertEquals("persisted", getString("existing"))
+            }
+        } finally {
+            MMKV.removeStorage(id)
+        }
+    }
+
+    @Test
+    fun testExpiredKeysFilteredAndTimestampPreserved() {
+        val id = "android-expire-filter"
+        try {
+            mmkvWithID(
+                id,
+                MMKVConfig(enableKeyExpire = true, expiredInSeconds = MMKVExpireDuration.NEVER),
+            ).withOpen {
+                assertTrue(set("short", "ephemeral", 1u))
+                assertTrue(set("shortRead", "ephemeral-read", 1u))
+                assertTrue(set("keep", "permanent", MMKVExpireDuration.NEVER))
+                val recordedExpire = getExpireTimeForKey("short")
+                val recordedReadExpire = getExpireTimeForKey("shortRead")
+                assertTrue(recordedExpire > 0u)
+                assertTrue(recordedReadExpire > 0u)
+
+                SystemClock.sleep(2100)
+
+                // getExpireTimeForKey inspects the stored timestamp without removing an expired entry.
+                assertEquals(recordedExpire, getExpireTimeForKey("short"))
+                assertEquals(recordedExpire, getExpireTimeForKey("short"))
+
+                // Reading an expired entry returns the default value and lazily removes it.
+                assertEquals(recordedReadExpire, getExpireTimeForKey("shortRead"))
+                assertEquals("", getString("shortRead"))
+                assertEquals(0u, getExpireTimeForKey("shortRead"))
+
+                // Filtering expired keys removes remaining expired entries and updates counts/lists.
+                assertEquals(listOf("keep"), allNonExpiredKeys())
+                assertEquals(1L, countNonExpiredKeys())
+                assertEquals(0u, getExpireTimeForKey("short"))
             }
         } finally {
             MMKV.removeStorage(id)

@@ -48,6 +48,31 @@ interface MMKV_KMP {
     operator fun set(key: String, value: Set<String>?): Boolean
 
     /**
+     * Write value with per-key expiration duration in seconds.
+     * Pass [MMKVExpireDuration.NEVER] (0u) for a key that never expires.
+     */
+
+    fun set(key: String, value: String, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: Boolean, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: Int, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: Long, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: Float, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: Double, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: ByteArray, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: UInt, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: ULong, expireDurationInSecond: UInt): Boolean
+
+    fun set(key: String, value: Set<String>?, expireDurationInSecond: UInt): Boolean
+
+    /**
      * Read value
      */
     @Deprecated(
@@ -164,7 +189,41 @@ interface MMKV_KMP {
 
     fun allKeys(): List<String>
 
+    /**
+     * Returns all keys that have not expired. Note that this call has extra cost when expiration is enabled.
+     */
+    fun allNonExpiredKeys(): List<String>
+
+    /**
+     * Returns the count of keys that have not expired. Note that this call has extra cost when expiration is enabled.
+     */
+    fun countNonExpiredKeys(): Long
+
     fun containsKey(key: String): Boolean
+
+    /**
+     * Enables automatic key expiration with the given default duration in seconds.
+     * Pass [MMKVExpireDuration.NEVER] (0u) to use per-key expiration durations only.
+     */
+    fun enableAutoKeyExpire(expireDurationInSecond: UInt = MMKVExpireDuration.NEVER): Boolean
+
+    /**
+     * Disables automatic key expiration for this instance.
+     */
+    fun disableAutoKeyExpire(): Boolean
+
+    /**
+     * Returns the stored expiration time for [key] in Unix epoch seconds.
+     *
+     * Returns `0u` if expiration is disabled, the key is missing, or the key never expires.
+     * Expired entries retain their stored timestamp until removed.
+     */
+    fun getExpireTimeForKey(key: String): UInt
+
+    /**
+     * Whether this MMKV instance was opened in read-only mode.
+     */
+    val isReadOnly: Boolean
 
     fun checkReSetCryptKey(key: String?)
 

@@ -16,7 +16,7 @@
 
 package com.ctrip.flight.mmkv
 
-import cocoapods.MMKV.MMKV
+import swiftPMImport.io.github.darriousliu.mmkv.kotlin.MMKV
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSSet
@@ -52,7 +52,42 @@ class MMKVImpl internal constructor(internal val platformMMKV: MMKV) : MMKV_KMP 
 
     override operator fun set(key: String, value: ULong): Boolean = platformMMKV.setUInt64(value, key)
 
-    override operator fun set(key: String, value: Set<String>?): Boolean = platformMMKV.setObject(value as? NSSet, key)
+    override operator fun set(key: String, value: Set<String>?): Boolean {
+        if (value == null && platformMMKV.isReadOnly()) return false
+        return platformMMKV.setObject(value as? NSSet, key)
+    }
+
+    override fun set(key: String, value: String, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setString(value, key, expireDurationInSecond)
+
+    override fun set(key: String, value: Boolean, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setBool(value, key, expireDurationInSecond)
+
+    override fun set(key: String, value: Int, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setInt32(value, key, expireDurationInSecond)
+
+    override fun set(key: String, value: Long, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setInt64(value, key, expireDurationInSecond)
+
+    override fun set(key: String, value: Float, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setFloat(value, key, expireDurationInSecond)
+
+    override fun set(key: String, value: Double, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setDouble(value, key, expireDurationInSecond)
+
+    override fun set(key: String, value: ByteArray, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setData(value.toNSData(), key, expireDurationInSecond)
+
+    override fun set(key: String, value: UInt, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setUInt32(value, key, expireDurationInSecond)
+
+    override fun set(key: String, value: ULong, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.setUInt64(value, key, expireDurationInSecond)
+
+    override fun set(key: String, value: Set<String>?, expireDurationInSecond: UInt): Boolean {
+        if (value == null && platformMMKV.isReadOnly()) return false
+        return platformMMKV.setObject(value as? NSSet, key, expireDurationInSecond)
+    }
 
     /**
      * Read value
@@ -177,7 +212,21 @@ class MMKVImpl internal constructor(internal val platformMMKV: MMKV) : MMKV_KMP 
 
     override fun allKeys(): List<String> = platformMMKV.allKeys() as? List<String> ?: listOf()
 
+    override fun allNonExpiredKeys(): List<String> = platformMMKV.allNonExpiredKeys() as? List<String> ?: listOf()
+
+    override fun countNonExpiredKeys(): Long = platformMMKV.countNonExpiredKeys().toLong()
+
     override fun containsKey(key: String): Boolean = platformMMKV.containsKey(key)
+
+    override fun enableAutoKeyExpire(expireDurationInSecond: UInt): Boolean =
+        platformMMKV.enableAutoKeyExpire(expireDurationInSecond)
+
+    override fun disableAutoKeyExpire(): Boolean = platformMMKV.disableAutoKeyExpire()
+
+    override fun getExpireTimeForKey(key: String): UInt = platformMMKV.getExpireTimeForKey(key)
+
+    override val isReadOnly: Boolean
+        get() = platformMMKV.isReadOnly()
 
     override fun checkReSetCryptKey(key: String?) = platformMMKV.checkReSetCryptKey(key?.encodeToByteArray()?.toNSData())
 

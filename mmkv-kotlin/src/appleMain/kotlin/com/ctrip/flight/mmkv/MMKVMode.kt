@@ -27,6 +27,9 @@ actual enum class MMKVMode {
     },
     MULTI_PROCESS {
         override val rawValue: ULong = 0x2u
+    },
+    READ_ONLY {
+        override val rawValue: ULong = 0x20u
     };
 
     abstract val rawValue: ULong

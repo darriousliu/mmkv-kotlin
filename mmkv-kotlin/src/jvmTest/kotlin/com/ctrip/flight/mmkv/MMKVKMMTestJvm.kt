@@ -57,5 +57,10 @@ class MMKVKotlinTestJvm {
         testULong()
         testStringSet()
         testRemove()
+        testVersion()
+        testExpireTimeAndAutoKeyExpire()
+        testConfigAndRotateIVOnFirstWrite()
+        testReadOnlyStoreRefusesWrites()
+        testCrcSuffixCollisionRejected()
     }
 }

@@ -47,7 +47,42 @@ class MMKVImpl internal constructor(internal val platformMMKV: MMKV) : MMKV_KMP 
 
     override operator fun set(key: String, value: ULong): Boolean = platformMMKV.encode(key, value.toLong())
 
-    override operator fun set(key: String, value: Set<String>?): Boolean = platformMMKV.encode(key, value)
+    override operator fun set(key: String, value: Set<String>?): Boolean {
+        if (value == null && platformMMKV.isReadOnly()) return false
+        return platformMMKV.encode(key, value)
+    }
+
+    override fun set(key: String, value: String, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: Boolean, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: Int, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: Long, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: Float, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: Double, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: ByteArray, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: UInt, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value.toInt(), expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: ULong, expireDurationInSecond: UInt): Boolean =
+        platformMMKV.encode(key, value.toLong(), expireDurationInSecond.toInt())
+
+    override fun set(key: String, value: Set<String>?, expireDurationInSecond: UInt): Boolean {
+        if (value == null && platformMMKV.isReadOnly()) return false
+        return platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+    }
 
     /**
      * Read value
@@ -178,7 +213,21 @@ class MMKVImpl internal constructor(internal val platformMMKV: MMKV) : MMKV_KMP 
 
     override fun allKeys(): List<String> = platformMMKV.allKeys()?.toList() ?: listOf()
 
+    override fun allNonExpiredKeys(): List<String> = platformMMKV.allNonExpireKeys()?.toList() ?: listOf()
+
+    override fun countNonExpiredKeys(): Long = platformMMKV.countNonExpiredKeys()
+
     override fun containsKey(key: String): Boolean = platformMMKV.containsKey(key)
+
+    override fun enableAutoKeyExpire(expireDurationInSecond: UInt): Boolean =
+        platformMMKV.enableAutoKeyExpire(expireDurationInSecond.toInt())
+
+    override fun disableAutoKeyExpire(): Boolean = platformMMKV.disableAutoKeyExpire()
+
+    override fun getExpireTimeForKey(key: String): UInt = platformMMKV.getExpireTimeForKey(key).toUInt()
+
+    override val isReadOnly: Boolean
+        get() = platformMMKV.isReadOnly()
 
     override fun checkReSetCryptKey(key: String?) = platformMMKV.checkReSetCryptKey(key)
 

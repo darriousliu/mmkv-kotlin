@@ -24,4 +24,5 @@ package com.ctrip.flight.mmkv
 expect enum class MMKVMode {
     SINGLE_PROCESS,
     MULTI_PROCESS,
+    READ_ONLY,
 }

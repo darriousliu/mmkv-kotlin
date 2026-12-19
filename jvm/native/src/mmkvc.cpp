@@ -144,6 +144,47 @@ size_t checked_size(const uint64_t size) {
     return static_cast<size_t>(size);
 }
 
+MMKVConfig build_mmkv_config(const int32_t mode,
+                             const std::string *crypt,
+                             const bool aes256,
+                             const MMKVPath_t *root_path,
+                             const uint64_t expected_capacity,
+                             const int32_t enable_key_expire,
+                             const uint32_t expired_in_seconds,
+                             const bool enable_compare_before_set,
+                             const int32_t recover,
+                             const uint32_t item_size_limit,
+                             const bool rotate_iv_on_first_write) {
+    MMKVConfig config;
+    config.mode = static_cast<MMKVMode>(mode);
+#ifndef MMKV_DISABLE_CRYPT
+    config.aes256 = aes256;
+    config.cryptKey = crypt;
+#else
+    (void) aes256;
+    (void) crypt;
+#endif
+    config.rootPath = root_path;
+    config.expectedCapacity = checked_size(expected_capacity);
+    if (enable_key_expire == 0) {
+        config.enableKeyExpire = false;
+    } else if (enable_key_expire > 0) {
+        config.enableKeyExpire = true;
+    }
+    config.expiredInSeconds = expired_in_seconds;
+    config.enableCompareBeforeSet = enable_compare_before_set;
+    if (recover >= 0) {
+        if (recover != static_cast<int32_t>(OnErrorDiscard) &&
+            recover != static_cast<int32_t>(OnErrorRecover)) {
+            throw std::invalid_argument("unsupported MMKVRecoverStrategic value");
+        }
+        config.recover = static_cast<MMKVRecoverStrategic>(recover);
+    }
+    config.itemSizeLimit = item_size_limit;
+    config.rotateIVOnFirstWrite = rotate_iv_on_first_write;
+    return config;
+}
+
 class KotlinMMKVHandler final : public mmkv::MMKVHandler {
 public:
     void mmkvLog(const MMKVLogLevel level,
@@ -202,6 +243,44 @@ MMKVC_API void *mmkv_defaultMMKV(const int32_t mode, const char *cryptKey) {
     });
 }
 
+MMKVC_API void *mmkv_defaultMMKVWithConfig(const int32_t mode,
+                                           const char *cryptKey,
+                                           const bool aes256,
+                                           const uint64_t expectedCapacity,
+                                           const int32_t enableKeyExpire,
+                                           const uint32_t expiredInSeconds,
+                                           const bool enableCompareBeforeSet,
+                                           const int32_t recover,
+                                           const uint32_t itemSizeLimit,
+                                           const bool rotateIVOnFirstWrite) {
+    return guarded<void *>(nullptr, [&]() -> void * {
+        std::string crypt_storage;
+        const std::string *crypt = nullptr;
+        if (cryptKey != nullptr && cryptKey[0] != '\0') {
+            crypt_storage = cryptKey;
+            crypt = &crypt_storage;
+        }
+        const MMKVConfig config = build_mmkv_config(
+            mode,
+            crypt,
+            aes256,
+            nullptr,
+            expectedCapacity,
+            enableKeyExpire,
+            expiredInSeconds,
+            enableCompareBeforeSet,
+            recover,
+            itemSizeLimit,
+            rotateIVOnFirstWrite
+        );
+        MMKV *kv = MMKV::defaultMMKV(config);
+        if (kv == nullptr) {
+            throw std::runtime_error("MMKV::defaultMMKV returned null");
+        }
+        return kv;
+    });
+}
+
 MMKVC_API void *mmkv_mmkvWithID(const char *id,
                                 const int32_t mode,
                                 const char *cryptKey,
@@ -231,6 +310,56 @@ MMKVC_API void *mmkv_mmkvWithID(const char *id,
     });
 }
 
+MMKVC_API void *mmkv_mmkvWithIDConfig(const char *id,
+                                      const int32_t mode,
+                                      const char *cryptKey,
+                                      const bool aes256,
+                                      const char *path,
+                                      const uint64_t expectedCapacity,
+                                      const int32_t enableKeyExpire,
+                                      const uint32_t expiredInSeconds,
+                                      const bool enableCompareBeforeSet,
+                                      const int32_t recover,
+                                      const uint32_t itemSizeLimit,
+                                      const bool rotateIVOnFirstWrite) {
+    return guarded<void *>(nullptr, [&]() -> void * {
+        const std::string mmap_id{require_string(id, "id")};
+
+        std::string crypt_storage;
+        const std::string *crypt = nullptr;
+        if (cryptKey != nullptr && cryptKey[0] != '\0') {
+            crypt_storage = cryptKey;
+            crypt = &crypt_storage;
+        }
+
+        MMKVPath_t path_storage;
+        const MMKVPath_t *root_path = nullptr;
+        if (path != nullptr && path[0] != '\0') {
+            path_storage = to_mmkv_path(path, "path");
+            root_path = &path_storage;
+        }
+
+        const MMKVConfig config = build_mmkv_config(
+            mode,
+            crypt,
+            aes256,
+            root_path,
+            expectedCapacity,
+            enableKeyExpire,
+            expiredInSeconds,
+            enableCompareBeforeSet,
+            recover,
+            itemSizeLimit,
+            rotateIVOnFirstWrite
+        );
+        MMKV *kv = MMKV::mmkvWithID(mmap_id, config);
+        if (kv == nullptr) {
+            throw std::runtime_error("MMKV::mmkvWithID returned null");
+        }
+        return kv;
+    });
+}
+
 MMKVC_API int32_t getInt(void *handle, const char *key, const int32_t defaultValue) {
     return guarded<int32_t>(defaultValue, [&] {
         return require_kv(handle).getInt32(require_string(key, "key"), defaultValue);
@@ -240,6 +369,15 @@ MMKVC_API int32_t getInt(void *handle, const char *key, const int32_t defaultVal
 MMKVC_API bool setInt(void *handle, const char *key, const int32_t value) {
     return guarded<bool>(false, [&] {
         return require_kv(handle).set(value, require_string(key, "key"));
+    });
+}
+
+MMKVC_API bool setIntExpire(void *handle,
+                            const char *key,
+                            const int32_t value,
+                            const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).set(value, require_string(key, "key"), expireDuration);
     });
 }
 
@@ -274,6 +412,15 @@ MMKVC_API bool setFloat(void *handle, const char *key, const float value) {
     });
 }
 
+MMKVC_API bool setFloatExpire(void *handle,
+                              const char *key,
+                              const float value,
+                              const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).set(value, require_string(key, "key"), expireDuration);
+    });
+}
+
 MMKVC_API int64_t getLong(void *handle, const char *key, const int64_t defaultValue) {
     return guarded<int64_t>(defaultValue, [&] {
         return require_kv(handle).getInt64(require_string(key, "key"), defaultValue);
@@ -283,6 +430,15 @@ MMKVC_API int64_t getLong(void *handle, const char *key, const int64_t defaultVa
 MMKVC_API bool setLong(void *handle, const char *key, const int64_t value) {
     return guarded<bool>(false, [&] {
         return require_kv(handle).set(value, require_string(key, "key"));
+    });
+}
+
+MMKVC_API bool setLongExpire(void *handle,
+                             const char *key,
+                             const int64_t value,
+                             const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).set(value, require_string(key, "key"), expireDuration);
     });
 }
 
@@ -298,6 +454,15 @@ MMKVC_API bool setDouble(void *handle, const char *key, const double value) {
     });
 }
 
+MMKVC_API bool setDoubleExpire(void *handle,
+                               const char *key,
+                               const double value,
+                               const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).set(value, require_string(key, "key"), expireDuration);
+    });
+}
+
 MMKVC_API bool getBoolean(void *handle, const char *key, const bool defaultValue) {
     return guarded<bool>(defaultValue, [&] {
         return require_kv(handle).getBool(require_string(key, "key"), defaultValue);
@@ -307,6 +472,15 @@ MMKVC_API bool getBoolean(void *handle, const char *key, const bool defaultValue
 MMKVC_API bool setBoolean(void *handle, const char *key, const bool value) {
     return guarded<bool>(false, [&] {
         return require_kv(handle).set(value, require_string(key, "key"));
+    });
+}
+
+MMKVC_API bool setBooleanExpire(void *handle,
+                                const char *key,
+                                const bool value,
+                                const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).set(value, require_string(key, "key"), expireDuration);
     });
 }
 
@@ -353,6 +527,25 @@ MMKVC_API bool setByteArray(void *handle,
     });
 }
 
+MMKVC_API bool setByteArrayExpire(void *handle,
+                                  const char *key,
+                                  const uint8_t *value,
+                                  const uint64_t size,
+                                  const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        const size_t native_size = checked_size(size);
+        if (value == nullptr && native_size != 0) {
+            throw std::invalid_argument("value is null for a non-empty byte array");
+        }
+        uint8_t empty_value = 0;
+        void *bytes = native_size == 0
+            ? static_cast<void *>(&empty_value)
+            : const_cast<uint8_t *>(value);
+        const mmkv::MMBuffer buffer{bytes, native_size, mmkv::MMBufferNoCopy};
+        return require_kv(handle).set(buffer, require_string(key, "key"), expireDuration);
+    });
+}
+
 MMKVC_API uint32_t getUInt(void *handle, const char *key, const uint32_t defaultValue) {
     return guarded<uint32_t>(defaultValue, [&] {
         return require_kv(handle).getUInt32(require_string(key, "key"), defaultValue);
@@ -365,6 +558,15 @@ MMKVC_API bool setUInt(void *handle, const char *key, const uint32_t value) {
     });
 }
 
+MMKVC_API bool setUIntExpire(void *handle,
+                             const char *key,
+                             const uint32_t value,
+                             const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).set(value, require_string(key, "key"), expireDuration);
+    });
+}
+
 MMKVC_API uint64_t getULong(void *handle, const char *key, const uint64_t defaultValue) {
     return guarded<uint64_t>(defaultValue, [&] {
         return require_kv(handle).getUInt64(require_string(key, "key"), defaultValue);
@@ -374,6 +576,15 @@ MMKVC_API uint64_t getULong(void *handle, const char *key, const uint64_t defaul
 MMKVC_API bool setULong(void *handle, const char *key, const uint64_t value) {
     return guarded<bool>(false, [&] {
         return require_kv(handle).set(value, require_string(key, "key"));
+    });
+}
+
+MMKVC_API bool setULongExpire(void *handle,
+                              const char *key,
+                              const uint64_t value,
+                              const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).set(value, require_string(key, "key"), expireDuration);
     });
 }
 
@@ -398,6 +609,9 @@ MMKVC_API bool setStringSet(void *handle,
             if (size != 0) {
                 throw std::invalid_argument("value is null for a non-empty string array");
             }
+            if (kv.isReadOnly()) {
+                return false;
+            }
             kv.removeValueForKey(native_key);
             return true;
         }
@@ -411,6 +625,37 @@ MMKVC_API bool setStringSet(void *handle,
             }
         }
         return kv.set(values, native_key);
+    });
+}
+
+MMKVC_API bool setStringSetExpire(void *handle,
+                                  const char *key,
+                                  const char **value,
+                                  const uint64_t size,
+                                  const uint32_t expireDuration) {
+    return guarded<bool>(false, [&] {
+        MMKV &kv = require_kv(handle);
+        const char *native_key = require_string(key, "key");
+        if (value == nullptr) {
+            if (size != 0) {
+                throw std::invalid_argument("value is null for a non-empty string array");
+            }
+            if (kv.isReadOnly()) {
+                return false;
+            }
+            kv.removeValueForKey(native_key);
+            return true;
+        }
+
+        const size_t native_size = checked_size(size);
+        std::vector<std::string> values;
+        values.reserve(native_size);
+        for (size_t index = 0; index < native_size; ++index) {
+            if (value[index] != nullptr) {
+                values.emplace_back(value[index]);
+            }
+        }
+        return kv.set(values, native_key, expireDuration);
     });
 }
 
@@ -447,6 +692,12 @@ MMKVC_API uint64_t mmkv_actualSize(void *handle) {
 MMKVC_API uint64_t mmkv_count(void *handle) {
     return guarded<uint64_t>(0, [&] {
         return static_cast<uint64_t>(require_kv(handle).count());
+    });
+}
+
+MMKVC_API uint64_t mmkv_countNonExpiredKeys(void *handle) {
+    return guarded<uint64_t>(0, [&] {
+        return static_cast<uint64_t>(require_kv(handle).count(true));
     });
 }
 
@@ -491,9 +742,39 @@ MMKVC_API MMKVCStringList *mmkv_allKeys(void *handle) {
     });
 }
 
+MMKVC_API MMKVCStringList *mmkv_allNonExpiredKeys(void *handle) {
+    return guarded<MMKVCStringList *>(nullptr, [&] {
+        return copy_string_list(require_kv(handle).allKeys(true));
+    });
+}
+
 MMKVC_API bool mmkv_containsKey(void *handle, const char *key) {
     return guarded<bool>(false, [&] {
         return require_kv(handle).containsKey(require_string(key, "key"));
+    });
+}
+
+MMKVC_API bool mmkv_enableAutoKeyExpire(void *handle, const uint32_t expiredInSeconds) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).enableAutoKeyExpire(expiredInSeconds);
+    });
+}
+
+MMKVC_API bool mmkv_disableAutoKeyExpire(void *handle) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).disableAutoKeyExpire();
+    });
+}
+
+MMKVC_API uint32_t mmkv_getExpireTimeForKey(void *handle, const char *key) {
+    return guarded<uint32_t>(0, [&] {
+        return require_kv(handle).getExpireTimeForKey(require_string(key, "key"));
+    });
+}
+
+MMKVC_API bool mmkv_isReadOnly(void *handle) {
+    return guarded<bool>(false, [&] {
+        return require_kv(handle).isReadOnly();
     });
 }
 

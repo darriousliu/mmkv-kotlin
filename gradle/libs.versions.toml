@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.4.21"
-agp = "9.5.2"
-mmkv = "2.4.3"
+agp = "9.5.3"
+mmkv = "2.5.0"
 junit = "4.13.2"
 androidx-test = "1.7.0"
 androidx-test-runner = "1.7.0"
@@ -24,7 +24,6 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 [plugins]
 
 multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-cocoapods = { id = "org.jetbrains.kotlin.native.cocoapods", version.ref = "kotlin" }
 kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 vanniktech-maven-publish = { id = "com.vanniktech.maven.publish",  version.ref = "vanniktech-maven-publish" }

@@ -16,8 +16,12 @@
 
 package com.ctrip.flight.mmkv
 
+import kotlin.random.Random
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * MMKV_Kotlin core unit test
@@ -209,5 +213,146 @@ class MMKVKotlinTest {
 
         val value2 = mmkv.getStringSet(KEY_NOT_EXIST)
         assertEquals(null, value2)
+    }
+
+    fun testVersion() {
+        assertEquals("v2.5.0", version())
+    }
+
+    fun testExpireTimeAndAutoKeyExpire() {
+        val id = "expire-time-${Random.nextInt(1, Int.MAX_VALUE)}"
+        mmkvWithID(id).withOpen {
+            try {
+                assertTrue(set("disabled", true))
+                assertEquals(0u, getExpireTimeForKey("disabled"))
+                assertEquals(0u, getExpireTimeForKey(KEY_NOT_EXIST))
+
+                assertTrue(enableAutoKeyExpire(MMKVExpireDuration.IN_MINUTE))
+                assertEquals(0u, getExpireTimeForKey(KEY_NOT_EXIST))
+
+                assertTrue(set("never", true, MMKVExpireDuration.NEVER))
+                assertEquals(0u, getExpireTimeForKey("never"))
+
+                assertTrue(set("default", "hello"))
+                val defaultExpire = getExpireTimeForKey("default")
+                assertTrue(defaultExpire > MMKVExpireDuration.IN_MINUTE)
+                assertTrue(defaultExpire < UInt.MAX_VALUE)
+                assertEquals(defaultExpire, getExpireTimeForKey("default"))
+
+                assertTrue(set("unsigned-max", 42, UInt.MAX_VALUE))
+                assertEquals(UInt.MAX_VALUE, getExpireTimeForKey("unsigned-max"))
+
+                assertTrue(set("str-exp", "Hello\u0000世界", MMKVExpireDuration.IN_HOUR))
+                assertEquals("Hello\u0000世界", getString("str-exp"))
+                assertTrue(getExpireTimeForKey("str-exp") > 0u)
+
+                assertTrue(set("long-exp", 99L, MMKVExpireDuration.IN_HOUR))
+                assertTrue(set("float-exp", 1.5f, MMKVExpireDuration.IN_HOUR))
+                assertTrue(set("double-exp", 2.5, MMKVExpireDuration.IN_HOUR))
+                assertTrue(set("bytes-exp", byteArrayOf(1, 2, 3), MMKVExpireDuration.IN_HOUR))
+                assertTrue(set("uint-exp", 7u, MMKVExpireDuration.IN_HOUR))
+                assertTrue(set("ulong-exp", 8uL, MMKVExpireDuration.IN_HOUR))
+                assertTrue(set("set-exp", setOf("a", "b"), MMKVExpireDuration.IN_HOUR))
+
+                assertTrue(allNonExpiredKeys().containsAll(listOf("never", "default", "unsigned-max", "str-exp")))
+                assertEquals(allNonExpiredKeys().size.toLong(), countNonExpiredKeys())
+
+                assertTrue(set("default", "hello", MMKVExpireDuration.NEVER))
+                assertEquals(0u, getExpireTimeForKey("default"))
+
+                removeValueForKey("unsigned-max")
+                assertEquals(0u, getExpireTimeForKey("unsigned-max"))
+
+                assertTrue(disableAutoKeyExpire())
+                assertEquals(0u, getExpireTimeForKey("str-exp"))
+            } finally {
+                clearAll()
+            }
+        }
+    }
+
+    fun testConfigAndRotateIVOnFirstWrite() {
+        val id = "config-rotate-${Random.nextInt(1, Int.MAX_VALUE)}"
+        val config = MMKVConfig(
+            cryptKey = "0123456789abcdef0123456789abcdef",
+            aes256 = true,
+            expectedCapacity = 4096L,
+            enableKeyExpire = true,
+            expiredInSeconds = MMKVExpireDuration.IN_HOUR,
+            itemSizeLimit = 256u,
+            rotateIVOnFirstWrite = true,
+        )
+
+        mmkvWithID(id, config).withOpen {
+            assertFalse(isReadOnly)
+            assertTrue(set("initial", "first-value"))
+            assertFalse(set("too-large", "x".repeat(512)))
+            assertFalse(containsKey("too-large"))
+            assertTrue(getExpireTimeForKey("initial") > 0u)
+            sync()
+        }
+
+        // Reopen with rotateIVOnFirstWrite: the first write triggers a full writeback with a fresh IV.
+        mmkvWithID(id, config).withOpen {
+            assertEquals("first-value", getString("initial"))
+            assertTrue(set("after-reopen", "second-value"))
+            sync()
+        }
+
+        mmkvWithID(id, config).withOpen {
+            try {
+                assertEquals("first-value", getString("initial"))
+                assertEquals("second-value", getString("after-reopen"))
+            } finally {
+                clearAll()
+            }
+        }
+    }
+
+    fun testReadOnlyStoreRefusesWrites() {
+        val id = "readonly-${Random.nextInt(1, Int.MAX_VALUE)}"
+        mmkvWithID(id).withOpen {
+            assertFalse(isReadOnly)
+            assertTrue(set("persisted", "original"))
+            assertTrue(set("setKey", setOf("a", "b")))
+            sync()
+        }
+
+        mmkvWithID(id, MMKVConfig(mode = MMKVMode.READ_ONLY)).withOpen {
+            assertTrue(isReadOnly)
+            assertEquals("original", getString("persisted"))
+            assertFalse(set("persisted", "mutated"))
+            assertFalse(set("newKey", 123))
+            assertFalse(set("setKey", null as Set<String>?))
+            assertEquals("original", getString("persisted"))
+            assertEquals(setOf("a", "b"), getStringSet("setKey"))
+            assertFalse(containsKey("newKey"))
+        }
+
+        mmkvWithID(id, MMKVConfig(readOnly = true)).withOpen {
+            assertTrue(isReadOnly)
+            assertEquals("original", getString("persisted"))
+            assertFalse(set("newKey", "blocked"))
+        }
+    }
+
+    fun testCrcSuffixCollisionRejected() {
+        val id = "crc-collision-${Random.nextInt(1, Int.MAX_VALUE)}"
+        mmkvWithID(id).withOpen {
+            assertTrue(set("safe", "value"))
+            sync()
+        }
+
+        assertFails {
+            mmkvWithID("$id.crc").close()
+        }
+
+        mmkvWithID(id).withOpen {
+            try {
+                assertEquals("value", getString("safe"))
+            } finally {
+                clearAll()
+            }
+        }
     }
 }

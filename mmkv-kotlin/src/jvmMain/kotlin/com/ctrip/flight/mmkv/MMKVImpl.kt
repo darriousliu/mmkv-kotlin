@@ -41,6 +41,36 @@ class MMKVImpl private constructor(
     override fun set(key: String, value: Set<String>?): Boolean =
         withHandle { NativeMMKV.setStringSet(it, key, value) }
 
+    override fun set(key: String, value: String, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setString(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: Boolean, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setBoolean(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: Int, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setInt(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: Long, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setLong(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: Float, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setFloat(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: Double, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setDouble(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: ByteArray, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setByteArray(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: UInt, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setUInt(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: ULong, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setULong(it, key, value, expireDurationInSecond) }
+
+    override fun set(key: String, value: Set<String>?, expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.setStringSet(it, key, value, expireDurationInSecond) }
+
     @Deprecated(
         message = "Renamed to 'getString' for clarity, as the 'take' prefix could be confusing.",
         replaceWith = ReplaceWith("getString(key, default)"),
@@ -164,8 +194,24 @@ class MMKVImpl private constructor(
 
     override fun allKeys(): List<String> = withHandle(NativeMMKV::allKeys)
 
+    override fun allNonExpiredKeys(): List<String> = withHandle(NativeMMKV::allNonExpiredKeys)
+
+    override fun countNonExpiredKeys(): Long = withHandle(NativeMMKV::countNonExpiredKeys)
+
     override fun containsKey(key: String): Boolean =
         withHandle { NativeMMKV.containsKey(it, key) }
+
+    override fun enableAutoKeyExpire(expireDurationInSecond: UInt): Boolean =
+        withHandle { NativeMMKV.enableAutoKeyExpire(it, expireDurationInSecond) }
+
+    override fun disableAutoKeyExpire(): Boolean =
+        withHandle(NativeMMKV::disableAutoKeyExpire)
+
+    override fun getExpireTimeForKey(key: String): UInt =
+        withHandle { NativeMMKV.getExpireTimeForKey(it, key) }
+
+    override val isReadOnly: Boolean
+        get() = withHandle(NativeMMKV::isReadOnly)
 
     override fun checkReSetCryptKey(key: String?) {
         withHandle { NativeMMKV.checkReSetCryptKey(it, key) }

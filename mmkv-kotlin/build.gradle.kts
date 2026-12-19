@@ -1,10 +1,9 @@
+import org.gradle.api.provider.ListProperty
 import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
-import org.jetbrains.kotlin.gradle.targets.native.tasks.PodBuildTask
 
 plugins {
     alias(libs.plugins.multiplatform)
-    alias(libs.plugins.cocoapods)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.vanniktech.maven.publish)
@@ -38,21 +37,22 @@ kotlin {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 
-    cocoapods {
-        summary = "Some description for the Shared Module"
-        homepage = "Link to the Shared Module homepage"
-        ios.deploymentTarget = "15.0"
-        osx.deploymentTarget = "12.0"
-        framework {
-            baseName = "MMKV-Kotlin"
-            isStatic = true
-        }
-        pod(
-            name = "MMKV",
-            version = libs.versions.mmkv.get(),
+    swiftPMDependencies {
+        iosMinimumDeploymentTarget.set("15.0")
+        macosMinimumDeploymentTarget.set("12.0")
+        discoverClangModulesImplicitly.set(false)
+        swiftPackage(
+            url = url("https://github.com/Tencent/MMKV.git"),
+            version = from(libs.versions.mmkv.get()),
+            products = listOf(
+                product(
+                    name = "MMKV",
+                    importedClangModules = setOf("MMKV"),
+                ),
+            ),
         )
     }
-    
+
     sourceSets {
         all {
             languageSettings.optIn("kotlin.RequiresOptIn")
@@ -91,13 +91,14 @@ kotlin {
     }
 }
 
-tasks.withType<PodBuildTask>().configureEach {
-    when {
-        name.endsWith("Macos") ->
-            xcodeBuildSettings.put("MACOSX_DEPLOYMENT_TARGET", "12.0")
-        name.endsWith("Ios") || name.endsWith("IosSimulator") ->
-            xcodeBuildSettings.put("IPHONEOS_DEPLOYMENT_TARGET", "15.0")
-    }
+tasks.matching { it.name.startsWith("dumpXcodebuildArgsIphone") }.configureEach {
+    // Upstream MMKV 2.5.0's Package.swift references UIApplication on iOS without declaring
+    // .linkedFramework("UIKit") in linkerSettings, which breaks linking Kotlin's synthetic
+    // dynamic package during SwiftPM cinterop discovery on iOS targets.
+    @Suppress("UNCHECKED_CAST")
+    val additionalXcodeArgs =
+        javaClass.getMethod("getAdditionalXcodeArgs").invoke(this) as ListProperty<String>
+    additionalXcodeArgs.add("OTHER_LDFLAGS=\$(inherited) -framework UIKit")
 }
 
 mavenPublishing {

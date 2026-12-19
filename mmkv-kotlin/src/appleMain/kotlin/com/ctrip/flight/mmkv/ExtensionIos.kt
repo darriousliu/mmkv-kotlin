@@ -31,7 +31,18 @@ import platform.darwin.NSObject
 
 operator fun MMKVImpl.set(key: String, value: NSDate) = platformMMKV.setDate(value, key)
 
-operator fun MMKVImpl.set(key: String, value: NSObject?) = platformMMKV.setObject(value, key)
+fun MMKVImpl.set(key: String, value: NSDate, expireDurationInSecond: UInt) =
+    platformMMKV.setDate(value, key, expireDurationInSecond)
+
+operator fun MMKVImpl.set(key: String, value: NSObject?): Boolean {
+    if (value == null && platformMMKV.isReadOnly()) return false
+    return platformMMKV.setObject(value, key)
+}
+
+fun MMKVImpl.set(key: String, value: NSObject?, expireDurationInSecond: UInt): Boolean {
+    if (value == null && platformMMKV.isReadOnly()) return false
+    return platformMMKV.setObject(value, key, expireDurationInSecond)
+}
 
 fun MMKVImpl.getNSDate(key: String, default: NSDate? = null): NSDate? = platformMMKV.getDateForKey(key, default)
 

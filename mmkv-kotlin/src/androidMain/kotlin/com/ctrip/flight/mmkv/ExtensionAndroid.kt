@@ -24,7 +24,15 @@ import kotlin.reflect.KClass
  * @author yaqiao
  */
 
-operator fun MMKVImpl.set(key: String, value: Parcelable?) = platformMMKV.encode(key, value)
+operator fun MMKVImpl.set(key: String, value: Parcelable?): Boolean {
+    if (value == null && platformMMKV.isReadOnly()) return false
+    return platformMMKV.encode(key, value)
+}
+
+fun MMKVImpl.set(key: String, value: Parcelable?, expireDurationInSecond: UInt): Boolean {
+    if (value == null && platformMMKV.isReadOnly()) return false
+    return platformMMKV.encode(key, value, expireDurationInSecond.toInt())
+}
 
 fun <T : Parcelable> MMKVImpl.getParcelable(
     key: String,

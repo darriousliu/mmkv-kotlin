@@ -12,82 +12,71 @@ MMKV-Kotlin is a porting of [MMKV](https://github.com/Tencent/MMKV) to Kotlin Mu
 
 ```kotlin
 dependencies {     
-    implementation("io.github.darriousliu:mmkv-kotlin:1.5.3")
+    implementation("io.github.darriousliu:mmkv-kotlin:1.6.0")
 }
 ```
 
-This checkout builds MMKV-Kotlin 1.5.3 with Kotlin 2.4.21, Android Gradle Plugin
-9.5.2, and MMKV 2.4.3. Its minimum Apple deployment targets are iOS 15 and macOS 12.
+This checkout builds MMKV-Kotlin 1.6.0 with Kotlin 2.4.21, Android Gradle Plugin
+9.5.3, and MMKV 2.5.0. Its minimum Apple deployment targets are iOS 15 and macOS 12.
 
-Android depends on the official `com.tencent:mmkv:2.4.3` by default. To include
-`armeabi-v7a` and `x86` alongside `arm64-v8a` and `x86_64`, use a local MMKV
-checkout with the four-ABI changes applied. Publish it under the same coordinate
-by running the following from the repository root.
-
-```sh
-cd MMKV/Android/MMKV
-./gradlew :mmkv:publishToMavenLocal -PVERSION_NAME_PREFIX=2.4.3
-```
-
-The version override selects `2.4.3` for this publication. The custom build
-defaults to `2.4.3-32-support`. To use the local AAR and a locally published
-MMKV-Kotlin 1.5.3, place `mavenLocal()` before remote repositories in the
-consuming project's `dependencyResolutionManagement.repositories`.
+Android depends on the official `com.tencent:mmkv:2.5.0` from Maven Central by default.
 
 **Kotlin Multiplatform for iOS/macOS applications:**
 
-If your Kotlin Multiplatform project supports iOS or macOS, and it would be built to an Apple framework that will be
-consumed by an Xcode project. You need to install [MMKV](https://github.com/Tencent/MMKV) into your Xcode project, please refer [that](https://github.com/Tencent/MMKV/wiki/iOS_setup).
+Starting with `1.6.0`, Apple targets use Kotlin Multiplatform's experimental
+Gradle SwiftPM import (`swiftPMDependencies`) instead of CocoaPods, resolving
+[MMKV](https://github.com/Tencent/MMKV) (`2.5.0+`) via Swift Package Manager.
+If your KMP project exports an Apple framework for an Xcode app, integrate the
+generated SwiftPM linkage package (or add `https://github.com/Tencent/MMKV.git`
+via Swift Package Manager in Xcode; see [iOS/macOS Setup](https://github.com/Tencent/MMKV/wiki/iOS_setup)).
+
+> Note: Upstream MMKV 2.5.0's `Package.swift` uses `UIApplication` on iOS without
+> declaring `.linkedFramework("UIKit")` in `linkerSettings`. When building iOS
+> targets with KMP's `swiftPMDependencies`, add `-framework UIKit` to iOS
+> `dumpXcodebuildArgsIphone*` tasks if `xcodebuild` reports missing `UIApplication`
+> symbols (see `mmkv-kotlin/build.gradle.kts`).
 
 **Pure Android platform (kts):**
 
 ```kotlin
 dependencies {     
-    implementation("io.github.darriousliu:mmkv-kotlin-android:1.5.3")
+    implementation("io.github.darriousliu:mmkv-kotlin-android:1.6.0")
 }
 ```
 
-**Kotlin/Native on macOS：**
+**Kotlin/Native on macOS:**
 
 ```kotlin
 dependencies { 
     // Intel Chip
-    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.5.3")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosx64:1.6.0")
     
     // Apple Silicon
-    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.5.3")
+    implementation("io.github.darriousliu:mmkv-kotlin-macosarm64:1.6.0")
 }
 ```
-If your project builds a macOS executable or directly supplies a framework to an iOS app, add the MMKV pod. If you also need to pass MMKV and MMKVCore to the linker, this macOS example uses the default Debug CocoaPods build:
+Kotlin Multiplatform's `swiftPMDependencies` propagates the transitive `MMKV`
+Swift package dependency automatically to Apple targets. If you configure MMKV
+directly in your own KMP module with `swiftPMDependencies`, pin the `MMKV`
+Clang module explicitly to avoid importing internal OpenSSL headers:
 
 ```kotlin
 kotlin {
-    macosX64 {
-        binaries {
-            // ......
-            all {
-                val podProducts = project.layout.buildDirectory.dir("cocoapods/synthetic/macos/build/Debug").get().asFile
-                val mmkvPath = podProducts.resolve("MMKV").absolutePath
-                val mmkvCorePath = podProducts.resolve("MMKVCore").absolutePath
-                linkerOpts += listOf(
-                    "-F$mmkvPath",
-                    "-rpath", mmkvPath,
-                    "-framework", "MMKV",
-                    "-F$mmkvCorePath",
-                    "-rpath", mmkvCorePath,
-                    "-framework", "MMKVCore"
-                )
-            }
-        }
+    swiftPMDependencies {
+        iosMinimumDeploymentTarget.set("15.0")
+        macosMinimumDeploymentTarget.set("12.0")
+        discoverClangModulesImplicitly.set(false)
+        swiftPackage(
+            url = url("https://github.com/Tencent/MMKV.git"),
+            version = from("2.5.0"),
+            products = listOf(
+                product(
+                    name = "MMKV",
+                    importedClangModules = setOf("MMKV"),
+                ),
+            ),
+        )
     }
-    cocoapods {
-        // ......
-        pod(name = "MMKV") {
-            version = "2.4.3"
-            moduleName = "MMKV"
-        }
-    }
-    // ......
 }
 ```
 
@@ -101,13 +90,13 @@ kotlin {
     jvm()
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.darriousliu:mmkv-kotlin:1.5.3")
+            implementation("io.github.darriousliu:mmkv-kotlin:1.6.0")
         }
         jvmMain.dependencies {
             // Select exactly one for the host that will run the application.
-            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.5.3")
-            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.5.3")
-            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.5.3")
+            implementation("io.github.darriousliu:mmkv-kotlin-nativelib-macos:1.6.0")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-linux:1.6.0")
+            // implementation("io.github.darriousliu:mmkv-kotlin-nativelib-windows:1.6.0")
         }
     }
 }
@@ -227,6 +216,29 @@ import com.ctrip.flight.mmkv.MMKVMode
 ...
 val kvMultiProcess = mmkvWithID("InterProcessKV", MMKVMode.MULTI_PROCESS)
 kvMultiProcess.set("Boolean", true)
+```
+
+- **Configuration, Key Expiration, and IV Rotation (`MMKVConfig`):**
+
+```kotlin
+import com.ctrip.flight.mmkv.MMKVConfig
+import com.ctrip.flight.mmkv.MMKVExpireDuration
+import com.ctrip.flight.mmkv.mmkvWithID
+
+val kv = mmkvWithID(
+    "SecureStore",
+    MMKVConfig(
+        cryptKey = "my-secret-key",
+        aes256 = false,
+        enableKeyExpire = true,
+        expiredInSeconds = MMKVExpireDuration.IN_HOUR,
+        rotateIVOnFirstWrite = true,
+    ),
+)
+
+kv.set("token", "abc", MMKVExpireDuration.IN_MINUTE)
+val expireAtUnixSeconds: UInt = kv.getExpireTimeForKey("token")
+val activeKeys: List<String> = kv.allNonExpiredKeys()
 ```
 
 ## Supported Types

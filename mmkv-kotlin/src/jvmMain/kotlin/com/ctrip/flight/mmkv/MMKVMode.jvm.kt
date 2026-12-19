@@ -6,6 +6,9 @@ actual enum class MMKVMode {
     },
     MULTI_PROCESS {
         override val rawValue = 2
+    },
+    READ_ONLY {
+        override val rawValue = 1 shl 5
     };
 
     abstract val rawValue: Int

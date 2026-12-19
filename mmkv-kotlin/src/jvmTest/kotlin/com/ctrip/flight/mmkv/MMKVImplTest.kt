@@ -449,7 +449,7 @@ class MMKVImplTest {
     @Test
     fun testVersionUsesBorrowedNativeString() {
         repeat(10) {
-            assertEquals("v2.4.3", version())
+            assertEquals("v2.5.0", version())
         }
     }
 
@@ -644,10 +644,83 @@ class MMKVImplTest {
         mmkv["other"] = 1
 
         assertFailsWith<IllegalArgumentException> { mmkv[invalidKey] = "changed" }
+        assertFailsWith<IllegalArgumentException> { mmkv.set(invalidKey, "changed", 60u) }
         assertFailsWith<IllegalArgumentException> { mmkv.getString(invalidKey) }
+        assertFailsWith<IllegalArgumentException> { mmkv.getExpireTimeForKey(invalidKey) }
         assertFailsWith<IllegalArgumentException> { mmkv.removeValuesForKeys(listOf("other", invalidKey)) }
         assertEquals("original", mmkv.getString(key))
         assertTrue(mmkv.containsKey("other"))
+    }
+
+    @Test
+    fun testExpiredKeysFilteredAndTimestampPreserved() {
+        val id = "jvm-expire-filter-${System.nanoTime()}"
+        mmkvWithID(
+            id,
+            MMKVConfig(enableKeyExpire = true, expiredInSeconds = MMKVExpireDuration.NEVER),
+        ).withOpen {
+            try {
+                assertTrue(set("short", "ephemeral", 1u))
+                assertTrue(set("shortRead", "ephemeral-read", 1u))
+                assertTrue(set("keep", "permanent", MMKVExpireDuration.NEVER))
+                val recordedExpire = getExpireTimeForKey("short")
+                val recordedReadExpire = getExpireTimeForKey("shortRead")
+                assertTrue(recordedExpire > 0u)
+                assertTrue(recordedReadExpire > 0u)
+
+                Thread.sleep(2100)
+
+                // getExpireTimeForKey inspects the stored timestamp without removing an expired entry.
+                assertEquals(recordedExpire, getExpireTimeForKey("short"))
+                assertEquals(recordedExpire, getExpireTimeForKey("short"))
+
+                // Reading an expired entry returns the default value and lazily removes it.
+                assertEquals(recordedReadExpire, getExpireTimeForKey("shortRead"))
+                assertEquals("", getString("shortRead"))
+                assertEquals(0u, getExpireTimeForKey("shortRead"))
+
+                // Filtering expired keys removes remaining expired entries and updates counts/lists.
+                assertEquals(listOf("keep"), allNonExpiredKeys())
+                assertEquals(1L, countNonExpiredKeys())
+                assertEquals(0u, getExpireTimeForKey("short"))
+            } finally {
+                clearAll()
+            }
+        }
+    }
+
+    @Test
+    fun testRotateIVOnFirstWriteUpdatesMetaFile() {
+        val id = "jvm-rotate-iv-${System.nanoTime()}"
+        val config = MMKVConfig(
+            cryptKey = "rotate-iv-secret",
+            rotateIVOnFirstWrite = true,
+        )
+        val crcFile = mmkvRootDir.resolve("$id.crc")
+
+        mmkvWithID(id, config).withOpen {
+            assertTrue(set("k1", "v1"))
+            sync()
+        }
+        val crcBefore = crcFile.readBytes()
+
+        mmkvWithID(id, config).withOpen {
+            assertEquals("v1", getString("k1"))
+            assertTrue(set("k2", "v2"))
+            sync()
+        }
+        val crcAfter = crcFile.readBytes()
+
+        assertFalse(crcBefore.contentEquals(crcAfter))
+
+        mmkvWithID(id, config).withOpen {
+            try {
+                assertEquals("v1", getString("k1"))
+                assertEquals("v2", getString("k2"))
+            } finally {
+                clearAll()
+            }
+        }
     }
 
     // 边缘情况测试 - 超长键和值

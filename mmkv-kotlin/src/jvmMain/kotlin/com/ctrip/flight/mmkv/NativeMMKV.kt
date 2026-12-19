@@ -75,9 +75,43 @@ private class NativeBindings(
         "mmkv_defaultMMKV",
         FunctionDescriptor.of(ADDRESS, JAVA_INT, ADDRESS),
     )
+    val defaultMMKVWithConfig = bind(
+        "mmkv_defaultMMKVWithConfig",
+        FunctionDescriptor.of(
+            ADDRESS,
+            JAVA_INT,
+            ADDRESS,
+            JAVA_BOOLEAN,
+            JAVA_LONG,
+            JAVA_INT,
+            JAVA_INT,
+            JAVA_BOOLEAN,
+            JAVA_INT,
+            JAVA_INT,
+            JAVA_BOOLEAN,
+        ),
+    )
     val mmkvWithID = bind(
         "mmkv_mmkvWithID",
         FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS),
+    )
+    val mmkvWithIDConfig = bind(
+        "mmkv_mmkvWithIDConfig",
+        FunctionDescriptor.of(
+            ADDRESS,
+            ADDRESS,
+            JAVA_INT,
+            ADDRESS,
+            JAVA_BOOLEAN,
+            ADDRESS,
+            JAVA_LONG,
+            JAVA_INT,
+            JAVA_INT,
+            JAVA_BOOLEAN,
+            JAVA_INT,
+            JAVA_INT,
+            JAVA_BOOLEAN,
+        ),
     )
     val getInt = bind(
         "getInt",
@@ -87,6 +121,10 @@ private class NativeBindings(
         "setInt",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_INT),
     )
+    val setIntExpire = bind(
+        "setIntExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT),
+    )
     val getFloat = bind(
         "getFloat",
         FunctionDescriptor.of(JAVA_FLOAT, ADDRESS, ADDRESS, JAVA_FLOAT),
@@ -94,6 +132,10 @@ private class NativeBindings(
     val setFloat = bind(
         "setFloat",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_FLOAT),
+    )
+    val setFloatExpire = bind(
+        "setFloatExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_FLOAT, JAVA_INT),
     )
     val getLong = bind(
         "getLong",
@@ -103,6 +145,10 @@ private class NativeBindings(
         "setLong",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_LONG),
     )
+    val setLongExpire = bind(
+        "setLongExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT),
+    )
     val getDouble = bind(
         "getDouble",
         FunctionDescriptor.of(JAVA_DOUBLE, ADDRESS, ADDRESS, JAVA_DOUBLE),
@@ -110,6 +156,10 @@ private class NativeBindings(
     val setDouble = bind(
         "setDouble",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE),
+    )
+    val setDoubleExpire = bind(
+        "setDoubleExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_INT),
     )
     val getBoolean = bind(
         "getBoolean",
@@ -119,6 +169,10 @@ private class NativeBindings(
         "setBoolean",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_BOOLEAN),
     )
+    val setBooleanExpire = bind(
+        "setBooleanExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_BOOLEAN, JAVA_INT),
+    )
     val getByteArray = bind(
         "getByteArray",
         FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS),
@@ -126,6 +180,10 @@ private class NativeBindings(
     val setByteArray = bind(
         "setByteArray",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG),
+    )
+    val setByteArrayExpire = bind(
+        "setByteArrayExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT),
     )
     val getUInt = bind(
         "getUInt",
@@ -135,6 +193,10 @@ private class NativeBindings(
         "setUInt",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_INT),
     )
+    val setUIntExpire = bind(
+        "setUIntExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT),
+    )
     val getULong = bind(
         "getULong",
         FunctionDescriptor.of(JAVA_LONG, ADDRESS, ADDRESS, JAVA_LONG),
@@ -143,6 +205,10 @@ private class NativeBindings(
         "setULong",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_LONG),
     )
+    val setULongExpire = bind(
+        "setULongExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT),
+    )
     val getStringSet = bind(
         "getStringSet",
         FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS),
@@ -150,6 +216,10 @@ private class NativeBindings(
     val setStringSet = bind(
         "setStringSet",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG),
+    )
+    val setStringSetExpire = bind(
+        "setStringSetExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT),
     )
     val removeValueForKey = bind(
         "mmkv_removeValueForKey",
@@ -165,6 +235,10 @@ private class NativeBindings(
     )
     val count = bind(
         "mmkv_count",
+        FunctionDescriptor.of(JAVA_LONG, ADDRESS),
+    )
+    val countNonExpiredKeys = bind(
+        "mmkv_countNonExpiredKeys",
         FunctionDescriptor.of(JAVA_LONG, ADDRESS),
     )
     val totalSize = bind(
@@ -187,9 +261,29 @@ private class NativeBindings(
         "mmkv_allKeys",
         FunctionDescriptor.of(ADDRESS, ADDRESS),
     )
+    val allNonExpiredKeys = bind(
+        "mmkv_allNonExpiredKeys",
+        FunctionDescriptor.of(ADDRESS, ADDRESS),
+    )
     val containsKey = bind(
         "mmkv_containsKey",
         FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS),
+    )
+    val enableAutoKeyExpire = bind(
+        "mmkv_enableAutoKeyExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, JAVA_INT),
+    )
+    val disableAutoKeyExpire = bind(
+        "mmkv_disableAutoKeyExpire",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS),
+    )
+    val getExpireTimeForKey = bind(
+        "mmkv_getExpireTimeForKey",
+        FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS),
+    )
+    val isReadOnly = bind(
+        "mmkv_isReadOnly",
+        FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS),
     )
     val checkReSetCryptKey = bind(
         "mmkv_checkReSetCryptKey",
@@ -379,6 +473,30 @@ internal object NativeMMKV {
         }
     }
 
+    fun defaultMMKV(config: MMKVConfig): MMKV_KMP {
+        return MMKVImpl.create {
+            val pointer = useArena {
+                val cryptKeyPointer =
+                    if (config.cryptKey == null) MemorySegment.NULL else allocateFrom(config.cryptKey)
+                checked("mmkv_defaultMMKVWithConfig") {
+                    it.defaultMMKVWithConfig.invoke(
+                        config.nativeMode(),
+                        cryptKeyPointer,
+                        config.aes256,
+                        config.expectedCapacity,
+                        config.nativeEnableKeyExpire(),
+                        config.expiredInSeconds.toInt(),
+                        config.enableCompareBeforeSet,
+                        config.nativeRecover(),
+                        config.itemSizeLimit.toInt(),
+                        config.rotateIVOnFirstWrite,
+                    ) as MemorySegment
+                }
+            }
+            pointer.requireNativePointer("mmkv_defaultMMKVWithConfig")
+        }
+    }
+
     fun mmkvWithID(
         id: String,
         mode: Int,
@@ -404,6 +522,34 @@ internal object NativeMMKV {
         }
     }
 
+    fun mmkvWithID(id: String, config: MMKVConfig): MMKV_KMP {
+        return MMKVImpl.create {
+            val pointer = useArena {
+                val cryptKeyPointer =
+                    if (config.cryptKey == null) MemorySegment.NULL else allocateFrom(config.cryptKey)
+                val rootPathPointer =
+                    if (config.rootPath == null) MemorySegment.NULL else allocateFrom(config.rootPath)
+                checked("mmkv_mmkvWithIDConfig") {
+                    it.mmkvWithIDConfig.invoke(
+                        allocateFrom(id),
+                        config.nativeMode(),
+                        cryptKeyPointer,
+                        config.aes256,
+                        rootPathPointer,
+                        config.expectedCapacity,
+                        config.nativeEnableKeyExpire(),
+                        config.expiredInSeconds.toInt(),
+                        config.enableCompareBeforeSet,
+                        config.nativeRecover(),
+                        config.itemSizeLimit.toInt(),
+                        config.rotateIVOnFirstWrite,
+                    ) as MemorySegment
+                }
+            }
+            pointer.requireNativePointer("mmkv_mmkvWithIDConfig")
+        }
+    }
+
     fun getInt(mmkv: MemorySegment, key: String, default: Int): Int = useArena {
         checked("getInt") { it.getInt.invoke(mmkv, allocateKey(key), default) as Int }
     }
@@ -412,12 +558,21 @@ internal object NativeMMKV {
         checked("setInt") { it.setInt.invoke(mmkv, allocateKey(key), value) as Boolean }
     }
 
+    fun setInt(mmkv: MemorySegment, key: String, value: Int, expireDuration: UInt): Boolean = useArena {
+        checked("setIntExpire") {
+            it.setIntExpire.invoke(mmkv, allocateKey(key), value, expireDuration.toInt()) as Boolean
+        }
+    }
+
     // MMKV uses the same length-prefixed payload for strings and bytes.
     fun getString(mmkv: MemorySegment, key: String, default: String): String =
         getByteArray(mmkv, key, null)?.decodeToString() ?: default
 
     fun setString(mmkv: MemorySegment, key: String, value: String): Boolean =
         setByteArray(mmkv, key, value.encodeToByteArray())
+
+    fun setString(mmkv: MemorySegment, key: String, value: String, expireDuration: UInt): Boolean =
+        setByteArray(mmkv, key, value.encodeToByteArray(), expireDuration)
 
     fun getFloat(mmkv: MemorySegment, key: String, default: Float): Float = useArena {
         checked("getFloat") {
@@ -428,6 +583,12 @@ internal object NativeMMKV {
     fun setFloat(mmkv: MemorySegment, key: String, value: Float): Boolean = useArena {
         checked("setFloat") {
             it.setFloat.invoke(mmkv, allocateKey(key), value) as Boolean
+        }
+    }
+
+    fun setFloat(mmkv: MemorySegment, key: String, value: Float, expireDuration: UInt): Boolean = useArena {
+        checked("setFloatExpire") {
+            it.setFloatExpire.invoke(mmkv, allocateKey(key), value, expireDuration.toInt()) as Boolean
         }
     }
 
@@ -443,6 +604,12 @@ internal object NativeMMKV {
         }
     }
 
+    fun setLong(mmkv: MemorySegment, key: String, value: Long, expireDuration: UInt): Boolean = useArena {
+        checked("setLongExpire") {
+            it.setLongExpire.invoke(mmkv, allocateKey(key), value, expireDuration.toInt()) as Boolean
+        }
+    }
+
     fun getDouble(mmkv: MemorySegment, key: String, default: Double): Double = useArena {
         checked("getDouble") {
             it.getDouble.invoke(mmkv, allocateKey(key), default) as Double
@@ -455,6 +622,12 @@ internal object NativeMMKV {
         }
     }
 
+    fun setDouble(mmkv: MemorySegment, key: String, value: Double, expireDuration: UInt): Boolean = useArena {
+        checked("setDoubleExpire") {
+            it.setDoubleExpire.invoke(mmkv, allocateKey(key), value, expireDuration.toInt()) as Boolean
+        }
+    }
+
     fun getBoolean(mmkv: MemorySegment, key: String, default: Boolean): Boolean = useArena {
         checked("getBoolean") {
             it.getBoolean.invoke(mmkv, allocateKey(key), default) as Boolean
@@ -464,6 +637,12 @@ internal object NativeMMKV {
     fun setBoolean(mmkv: MemorySegment, key: String, value: Boolean): Boolean = useArena {
         checked("setBoolean") {
             it.setBoolean.invoke(mmkv, allocateKey(key), value) as Boolean
+        }
+    }
+
+    fun setBoolean(mmkv: MemorySegment, key: String, value: Boolean, expireDuration: UInt): Boolean = useArena {
+        checked("setBooleanExpire") {
+            it.setBooleanExpire.invoke(mmkv, allocateKey(key), value, expireDuration.toInt()) as Boolean
         }
     }
 
@@ -511,6 +690,27 @@ internal object NativeMMKV {
         }
     }
 
+    fun setByteArray(
+        mmkv: MemorySegment,
+        key: String,
+        value: ByteArray,
+        expireDuration: UInt,
+    ): Boolean = useArena {
+        val valuePointer = allocate(maxOf(1, value.size).toLong())
+        if (value.isNotEmpty()) {
+            valuePointer.copyFrom(MemorySegment.ofArray(value))
+        }
+        checked("setByteArrayExpire") {
+            it.setByteArrayExpire.invoke(
+                mmkv,
+                allocateKey(key),
+                valuePointer,
+                value.size.toLong(),
+                expireDuration.toInt(),
+            ) as Boolean
+        }
+    }
+
     fun getUInt(mmkv: MemorySegment, key: String, default: UInt): UInt = useArena {
         (checked("getUInt") {
             it.getUInt.invoke(
@@ -531,6 +731,17 @@ internal object NativeMMKV {
         }
     }
 
+    fun setUInt(mmkv: MemorySegment, key: String, value: UInt, expireDuration: UInt): Boolean = useArena {
+        checked("setUIntExpire") {
+            it.setUIntExpire.invoke(
+                mmkv,
+                allocateKey(key),
+                value.toInt(),
+                expireDuration.toInt(),
+            ) as Boolean
+        }
+    }
+
     fun getULong(mmkv: MemorySegment, key: String, default: ULong): ULong = useArena {
         (checked("getULong") {
             it.getULong.invoke(
@@ -547,6 +758,17 @@ internal object NativeMMKV {
                 mmkv,
                 allocateKey(key),
                 value.toLong(),
+            ) as Boolean
+        }
+    }
+
+    fun setULong(mmkv: MemorySegment, key: String, value: ULong, expireDuration: UInt): Boolean = useArena {
+        checked("setULongExpire") {
+            it.setULongExpire.invoke(
+                mmkv,
+                allocateKey(key),
+                value.toLong(),
+                expireDuration.toInt(),
             ) as Boolean
         }
     }
@@ -592,6 +814,40 @@ internal object NativeMMKV {
         }
     }
 
+    fun setStringSet(
+        mmkv: MemorySegment,
+        key: String,
+        value: Set<String>?,
+        expireDuration: UInt,
+    ): Boolean = useArena {
+        val keyPointer = allocateKey(key)
+        if (value == null) {
+            return@useArena checked("setStringSetExpire") {
+                it.setStringSetExpire.invoke(
+                    mmkv,
+                    keyPointer,
+                    MemorySegment.NULL,
+                    0L,
+                    expireDuration.toInt(),
+                ) as Boolean
+            }
+        }
+
+        val valuePointers = allocate(ADDRESS.byteSize() * maxOf(1, value.size).toLong())
+        value.forEachIndexed { index, item ->
+            valuePointers.setAtIndex(ADDRESS, index.toLong(), allocateFrom(item))
+        }
+        checked("setStringSetExpire") {
+            it.setStringSetExpire.invoke(
+                mmkv,
+                keyPointer,
+                valuePointers,
+                value.size.toLong(),
+                expireDuration.toInt(),
+            ) as Boolean
+        }
+    }
+
     fun removeValueForKey(mmkv: MemorySegment, key: String) {
         useArena {
             checked("mmkv_removeValueForKey") {
@@ -625,6 +881,9 @@ internal object NativeMMKV {
     fun count(mmkv: MemorySegment): Long =
         checked("mmkv_count") { it.count.invoke(mmkv) as Long }
 
+    fun countNonExpiredKeys(mmkv: MemorySegment): Long =
+        checked("mmkv_countNonExpiredKeys") { it.countNonExpiredKeys.invoke(mmkv) as Long }
+
     fun totalSize(mmkv: MemorySegment): Long =
         checked("mmkv_totalSize") { it.totalSize.invoke(mmkv) as Long }
 
@@ -648,11 +907,40 @@ internal object NativeMMKV {
             ?: error("mmkv_allKeys returned NULL")
     }
 
+    fun allNonExpiredKeys(mmkv: MemorySegment): List<String> {
+        val pointer = checked("mmkv_allNonExpiredKeys") {
+            it.allNonExpiredKeys.invoke(mmkv) as MemorySegment
+        }
+        return readOwnedStringList(pointer)
+            ?: error("mmkv_allNonExpiredKeys returned NULL")
+    }
+
     fun containsKey(mmkv: MemorySegment, key: String): Boolean = useArena {
         checked("mmkv_containsKey") {
             it.containsKey.invoke(mmkv, allocateKey(key)) as Boolean
         }
     }
+
+    fun enableAutoKeyExpire(mmkv: MemorySegment, expireDuration: UInt): Boolean =
+        checked("mmkv_enableAutoKeyExpire") {
+            it.enableAutoKeyExpire.invoke(mmkv, expireDuration.toInt()) as Boolean
+        }
+
+    fun disableAutoKeyExpire(mmkv: MemorySegment): Boolean =
+        checked("mmkv_disableAutoKeyExpire") {
+            it.disableAutoKeyExpire.invoke(mmkv) as Boolean
+        }
+
+    fun getExpireTimeForKey(mmkv: MemorySegment, key: String): UInt = useArena {
+        (checked("mmkv_getExpireTimeForKey") {
+            it.getExpireTimeForKey.invoke(mmkv, allocateKey(key)) as Int
+        }).toUInt()
+    }
+
+    fun isReadOnly(mmkv: MemorySegment): Boolean =
+        checked("mmkv_isReadOnly") {
+            it.isReadOnly.invoke(mmkv) as Boolean
+        }
 
     fun checkReSetCryptKey(mmkv: MemorySegment, key: String?) {
         useArena {
@@ -784,6 +1072,21 @@ internal object NativeMMKV {
 
     private fun runtime(): NativeRuntime = activeRuntime
         ?: error("MMKV is not initialized. Call initialize(rootDir) before using it.")
+}
+
+private fun MMKVConfig.nativeMode(): Int =
+    if (readOnly) mode.rawValue or MMKVMode.READ_ONLY.rawValue else mode.rawValue
+
+private fun MMKVConfig.nativeEnableKeyExpire(): Int = when (enableKeyExpire) {
+    null -> -1
+    false -> 0
+    true -> 1
+}
+
+private fun MMKVConfig.nativeRecover(): Int = when (recover) {
+    null -> -1
+    MMKVRecoverStrategic.OnErrorDiscard -> 0
+    MMKVRecoverStrategic.OnErrorRecover -> 1
 }
 
 private fun Arena.allocateKey(key: String): MemorySegment {
